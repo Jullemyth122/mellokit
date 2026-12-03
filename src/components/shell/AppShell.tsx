@@ -223,6 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           key={ft.slug}
                           href={`/tools/${ft.slug}`}
                           className={styles.subLink}
+                          title={ft.name}
                           data-active={activeToolSlug === ft.slug}
                           onClick={() => setMobileOpen(false)}
                         >

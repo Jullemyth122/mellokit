@@ -284,8 +284,22 @@ export function StudentEngine({ tool }: { tool: ToolDefinition }) {
             <button key={label} type="button" className="mk-btn mk-btn--sm" onClick={() => setTex(expr)}>{label}</button>
           ))}
         </div>
-        <textarea className={`${styles.editorArea} ${styles["editorArea--mono"]}`} style={{ minHeight: 130 }} value={tex} onChange={(e) => setTex(e.target.value)} />
-        <button type="button" className="mk-btn mk-btn--primary" style={{ alignSelf: "flex-start" }} onClick={() => copy(tex)}><Copy size={13} /> Copy LaTeX</button>
+        <textarea aria-label="LaTeX equation source" className={`${styles.editorArea} ${styles["editorArea--mono"]}`} style={{ minHeight: 130 }} value={tex} onChange={(e) => setTex(e.target.value)} />
+        <div className={styles.toolbarGroup}>
+          <button type="button" className="mk-btn mk-btn--primary" onClick={() => copy(tex)}><Copy size={13} /> Copy LaTeX</button>
+          <button
+            type="button"
+            className="mk-btn"
+            onClick={() => {
+              const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="220"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;height:100%;background:#ffffff;color:#111111;font-family:KaTeX_Main,Times New Roman,serif;font-size:28px;padding:16px;">${rendered.html}</div></foreignObject></svg>`;
+              downloadText(svg, "mellokit-equation.svg", "image/svg+xml");
+              notify("Downloaded equation SVG");
+            }}
+          >
+            <Download size={13} /> Export SVG
+          </button>
+          <button type="button" className="mk-btn" onClick={() => copy(rendered.html)}><Copy size={13} /> Copy HTML</button>
+        </div>
       </div>
     );
   }

@@ -329,7 +329,9 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
   const [gainVal, setGainVal] = useState(1);
   const [reverse, setReverse] = useState(tool.config?.focus === "reverse");
   const [mono, setMono] = useState(tool.config?.focus === "mono");
+  const [isPlayingBuf, setIsPlayingBuf] = useState(false);
   const waveRef = useRef<HTMLCanvasElement>(null);
+  const playCtxRef = useRef<AudioContext | null>(null);
 
   const loadAudio = async (f: File) => {
     const ctx = new AudioContext();
@@ -337,6 +339,52 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
     void ctx.close();
     setAudioBuf(decoded);
     setAudioName(f.name);
+  };
+
+  const loadSampleAudio = () => {
+    const sampleRate = 44100;
+    const duration = 2.6;
+    const length = Math.floor(sampleRate * duration);
+    const ctx = new AudioContext();
+    const buf = ctx.createBuffer(2, length, sampleRate);
+    const notes = [261.63, 329.63, 392.0, 493.88, 523.25];
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        const t = i / sampleRate;
+        const nIdx = Math.min(notes.length - 1, Math.floor(t / 0.5));
+        const localT = t - nIdx * 0.5;
+        const env = Math.exp(-localT * 3.8) * Math.min(1, localT * 40);
+        const freq = notes[nIdx] * (ch === 1 ? 1.002 : 1);
+        data[i] = (Math.sin(2 * Math.PI * freq * t) * 0.5 + Math.sin(2 * Math.PI * (freq * 2) * t) * 0.18) * env;
+      }
+    }
+    void ctx.close();
+    setAudioBuf(buf);
+    setAudioName("mellokit-sample-chord.wav");
+    notify("Generated 2.6s sample audio clip locally");
+  };
+
+  const togglePlayPreview = () => {
+    if (isPlayingBuf) {
+      void playCtxRef.current?.close();
+      playCtxRef.current = null;
+      setIsPlayingBuf(false);
+      return;
+    }
+    if (!audioBuf) return;
+    const ctx = new AudioContext();
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    const gain = ctx.createGain();
+    gain.gain.value = gainVal;
+    src.connect(gain).connect(ctx.destination);
+    const startSec = (startPct / 100) * audioBuf.duration;
+    const durSec = Math.max(0.1, ((endPct - startPct) / 100) * audioBuf.duration);
+    src.onended = () => { setIsPlayingBuf(false); void ctx.close(); playCtxRef.current = null; };
+    src.start(0, startSec, durSec);
+    playCtxRef.current = ctx;
+    setIsPlayingBuf(true);
   };
 
   useEffect(() => {
@@ -350,15 +398,20 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
     const ctx = c.getContext("2d")!;
     const data = audioBuf.getChannelData(0);
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = "#2563eb";
+    // Shaded active trim region
+    const sx = (startPct / 100) * c.width;
+    const ex = (endPct / 100) * c.width;
+    ctx.fillStyle = "rgba(79, 70, 229, 0.08)";
+    ctx.fillRect(sx, 0, Math.max(0, ex - sx), c.height);
     const step = Math.max(1, Math.floor(data.length / c.width));
     for (let x = 0; x < c.width; x++) {
       let max = 0;
       for (let j = 0; j < step; j++) max = Math.max(max, Math.abs(data[x * step + j] || 0));
-      const h = Math.max(2, max * c.height * 0.9);
-      ctx.fillRect(x, (c.height - h) / 2, 1, h);
+      const h = Math.max(2, max * c.height * 0.88);
+      ctx.fillStyle = x >= sx && x <= ex ? "#4f46e5" : "#cbd5e1";
+      ctx.fillRect(x, (c.height - h) / 2, 1.5, h);
     }
-  }, [audioBuf]);
+  }, [audioBuf, startPct, endPct]);
 
   const exportWav = async () => {
     if (!audioBuf) return;
@@ -386,13 +439,20 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
   if (!audioBuf) {
     return (
       <div className={styles.dropCenter}>
-        <label className={styles.dropBox} style={{ cursor: "pointer" }}>
-          <Upload size={26} />
+        <div className={styles.dropBox}>
+          <Upload size={28} style={{ color: "var(--accent-brand)" }} />
           <div className={styles.dropBoxTitle}>Drop an audio file (MP3 / WAV / OGG / M4A)</div>
           <div className={styles.dropBoxSub}>Decoded and processed locally with Web Audio API — exports clean WAV.</div>
-          <span className="mk-btn mk-btn--primary">Select Audio File</span>
-          <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && void loadAudio(e.target.files[0])} />
-        </label>
+          <div className={styles.toolbarGroup}>
+            <label className="mk-btn mk-btn--primary mk-btn--lg" style={{ cursor: "pointer" }}>
+              <Upload size={14} /> Select Audio File
+              <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && void loadAudio(e.target.files[0])} />
+            </label>
+            <button type="button" className="mk-btn mk-btn--lg" onClick={loadSampleAudio}>
+              Try Sample Audio
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -401,8 +461,16 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
     <div className={styles.splitLayout}>
       <div className={styles.pane}>
         <div className={styles.panelCard}>
-          <div className="mk-section-title">{audioName} · {audioBuf.duration.toFixed(2)}s · {audioBuf.sampleRate} Hz · {audioBuf.numberOfChannels}ch</div>
-          <canvas ref={waveRef} width={720} height={160} style={{ width: "100%", height: 160 }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div className="mk-section-title">{audioName} · {audioBuf.duration.toFixed(2)}s · {audioBuf.sampleRate} Hz · {audioBuf.numberOfChannels}ch</div>
+            <div className={styles.toolbarGroup}>
+              <button type="button" className="mk-btn mk-btn--primary mk-btn--sm" onClick={togglePlayPreview}>
+                {isPlayingBuf ? <Pause size={13} /> : <Play size={13} />} {isPlayingBuf ? "Stop" : "Play Selection"}
+              </button>
+              <button type="button" className="mk-btn mk-btn--sm" onClick={() => setAudioBuf(null)}>Change Audio</button>
+            </div>
+          </div>
+          <canvas ref={waveRef} width={760} height={180} style={{ width: "100%", height: 180, borderRadius: 8, background: "var(--bg-subtle)" }} />
         </div>
       </div>
       <aside className={styles.inspector}>

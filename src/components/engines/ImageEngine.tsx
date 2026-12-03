@@ -74,6 +74,65 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
   const [allImgs, setAllImgs] = useState<HTMLImageElement[]>([]);
   const [redactBoxes, setRedactBoxes] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
   const [redactDrag, setRedactDrag] = useState<{ sx: number; sy: number; cx: number; cy: number } | null>(null);
+  const [studioBgIdx, setStudioBgIdx] = useState(0);
+  const [showWindowFrame, setShowWindowFrame] = useState(true);
+
+  const STUDIO_GRADIENTS: [string, string, string, string][] = [
+    ["Indigo", "#1e3a8a", "#4f46e5", "#ec4899"],
+    ["Ocean", "#0f766e", "#0284c7", "#38bdf8"],
+    ["Sunset", "#ea580c", "#e11d48", "#9333ea"],
+    ["Mint", "#047857", "#10b981", "#6ee7b7"],
+    ["Midnight", "#09090b", "#1e1b4b", "#312e81"],
+    ["Warm Paper", "#fef3c7", "#fde68a", "#fca5a5"],
+  ];
+
+  const loadSampleImage = async () => {
+    const c = document.createElement("canvas");
+    c.width = 1200;
+    c.height = 760;
+    const ctx = c.getContext("2d")!;
+    const bg = ctx.createLinearGradient(0, 0, 1200, 760);
+    bg.addColorStop(0, "#fbf9f5");
+    bg.addColorStop(1, "#eef2ff");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1200, 760);
+    // Warm editorial sample dashboard card
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#e2dacb";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(70, 70, 1060, 620, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#4f46e5";
+    ctx.font = "700 44px sans-serif";
+    ctx.fillText("Mellokit Local Image Studio", 120, 165);
+    ctx.fillStyle = "#57534e";
+    ctx.font = "400 24px sans-serif";
+    ctx.fillText("Try filters, crop, compress, redact, or frame screenshots — 100% in your browser.", 120, 212);
+    const colors = ["#4f46e5", "#ec4899", "#059669", "#f97316"];
+    colors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(120 + i * 245, 270, 220, 180, 18);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 32px sans-serif";
+      ctx.fillText(`${94 - i * 8}%`, 150 + i * 245, 365);
+      ctx.font = "500 18px sans-serif";
+      ctx.fillText(["Speed", "Privacy", "Clarity", "Local"][i], 150 + i * 245, 405);
+    });
+    ctx.fillStyle = "#f5f1e8";
+    ctx.beginPath();
+    ctx.roundRect(120, 490, 955, 140, 16);
+    ctx.fill();
+    ctx.fillStyle = "#1c1917";
+    ctx.font = "600 22px monospace";
+    ctx.fillText("export const privacy = { uploads: 0, localOnly: true };", 156, 568);
+    const blob = await canvasToBlob(c, "image/png", 1);
+    const f = new File([blob], "mellokit-sample.png", { type: "image/png" });
+    await loadFiles([f]);
+  };
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -188,12 +247,23 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (tool.mode === "screenshot-studio") {
+      const [, c1, c2, c3] = STUDIO_GRADIENTS[studioBgIdx] || STUDIO_GRADIENTS[0];
       const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grad.addColorStop(0, "#1e3a8a");
-      grad.addColorStop(0.5, "#4f46e5");
-      grad.addColorStop(1, "#ec4899");
+      grad.addColorStop(0, c1);
+      grad.addColorStop(0.5, c2);
+      grad.addColorStop(1, c3);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Soft window drop shadow behind screenshot
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
+      ctx.shadowBlur = Math.max(16, pad * 0.7);
+      ctx.shadowOffsetY = Math.max(8, pad * 0.25);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, canvas.width - pad * 2, canvas.height - pad * 2, Math.min(radius, 48));
+      ctx.fill();
+      ctx.restore();
     } else if (tool.mode === "border" || format === "image/jpeg") {
       ctx.fillStyle = bgColor || "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -258,6 +328,25 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
       ctx.restore();
     }
 
+    if (tool.mode === "screenshot-studio" && showWindowFrame) {
+      const barH = Math.max(28, Math.round(canvas.height * 0.042));
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, canvas.width - pad * 2, canvas.height - pad * 2, Math.min(radius, 48));
+      ctx.clip();
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.fillRect(pad, pad, canvas.width - pad * 2, barH);
+      const dotY = pad + barH / 2;
+      const dotR = Math.max(4.5, barH * 0.19);
+      ["#ef4444", "#f59e0b", "#10b981"].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(pad + 18 + i * (dotR * 3.1), dotY, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
     if (tool.mode === "redact") {
       ctx.fillStyle = "#0a0a0a";
       for (const box of redactBoxes) {
@@ -277,7 +366,7 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
     }
 
     void canvasToBlob(canvas, format, quality).then((b) => setOutSize(b.size)).catch(() => {});
-  }, [imgEl, allImgs, joinDir, cropAspect, redactBoxes, redactDrag, width, height, brightness, contrast, saturate, grayscale, sepia, invert, blur, hue, rotate, flipH, flipV, format, quality, padding, radius, bgColor, watermark, memeTop, memeBottom, pixelSize, tool.mode]);
+  }, [imgEl, allImgs, joinDir, cropAspect, redactBoxes, redactDrag, studioBgIdx, showWindowFrame, width, height, brightness, contrast, saturate, grayscale, sepia, invert, blur, hue, rotate, flipH, flipV, format, quality, padding, radius, bgColor, watermark, memeTop, memeBottom, pixelSize, tool.mode]);
 
   // Base64 -> Image mode (no file drop needed)
   if (tool.mode === "from-base64") {
@@ -346,20 +435,26 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
   if (!imgEl) {
     return (
       <div className={styles.dropCenter}>
-        <label
+        <div
           className={styles.dropBox}
           data-dragging={dragging}
-          style={{ cursor: "pointer" }}
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); void loadFiles(e.dataTransfer.files); }}
         >
-          <Upload size={26} />
+          <Upload size={28} style={{ color: "var(--accent-brand)" }} />
           <div className={styles.dropBoxTitle}>Drop {tool.mode === "batch" || tool.mode === "join" ? "images" : "an image"} here</div>
           <div className={styles.dropBoxSub}>PNG, JPG, WebP, SVG, or GIF. Processed 100% locally via HTML5 Canvas.</div>
-          <span className="mk-btn mk-btn--primary">Choose Image{tool.mode === "batch" ? "s" : ""}</span>
-          <input type="file" accept="image/*" multiple={tool.mode === "batch" || tool.mode === "join"} className="sr-only" onChange={(e) => e.target.files && void loadFiles(e.target.files)} />
-        </label>
+          <div className={styles.toolbarGroup}>
+            <label className="mk-btn mk-btn--primary mk-btn--lg" style={{ cursor: "pointer" }}>
+              <Upload size={14} /> Choose Image{tool.mode === "batch" ? "s" : ""}
+              <input type="file" accept="image/*" multiple={tool.mode === "batch" || tool.mode === "join"} className="sr-only" onChange={(e) => e.target.files && void loadFiles(e.target.files)} />
+            </label>
+            <button type="button" className="mk-btn mk-btn--lg" onClick={() => void loadSampleImage()}>
+              Try Sample Image
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -537,15 +632,50 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
         )}
         {(tool.mode === "screenshot-studio" || tool.mode === "border" || tool.mode === "rounded") && (
           <>
+            {tool.mode === "screenshot-studio" && (
+              <>
+                <div>
+                  <label className="mk-label">Backdrop Gradient</label>
+                  <div className={styles.toolbarGroup}>
+                    {STUDIO_GRADIENTS.map(([name, c1, , c3], idx) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`mk-btn mk-btn--sm ${studioBgIdx === idx ? "mk-btn--primary" : ""}`}
+                        onClick={() => setStudioBgIdx(idx)}
+                      >
+                        <span style={{ width: 10, height: 10, borderRadius: 99, background: `linear-gradient(135deg, ${c1}, ${c3})`, display: "inline-block" }} />
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label style={{ display: "inline-flex", gap: 6, fontSize: 12.5 }}>
+                  <input type="checkbox" checked={showWindowFrame} onChange={(e) => setShowWindowFrame(e.target.checked)} /> macOS Window Bar
+                </label>
+              </>
+            )}
             <div><label className="mk-label">Padding / Border: {padding}px</label><input type="range" className="mk-range" min={0} max={120} value={padding} onChange={(e) => setPadding(Number(e.target.value))} /></div>
             <div><label className="mk-label">Corner Radius: {radius}px</label><input type="range" className="mk-range" min={0} max={80} value={radius} onChange={(e) => setRadius(Number(e.target.value))} /></div>
           </>
         )}
         {tool.mode === "editor" && (
           <>
+            <div>
+              <label className="mk-label">1-Click Presets</label>
+              <div className={styles.toolbarGroup}>
+                <button type="button" className="mk-btn mk-btn--sm" onClick={() => { setBrightness(100); setContrast(100); setSaturate(100); setGrayscale(0); setSepia(0); setBlur(0); setHue(0); }}>Reset</button>
+                <button type="button" className="mk-btn mk-btn--sm" onClick={() => { setBrightness(106); setContrast(114); setSaturate(135); setGrayscale(0); setSepia(0); }}>Vivid</button>
+                <button type="button" className="mk-btn mk-btn--sm" onClick={() => { setBrightness(102); setContrast(122); setSaturate(0); setGrayscale(100); setSepia(0); }}>B&amp;W Film</button>
+                <button type="button" className="mk-btn mk-btn--sm" onClick={() => { setBrightness(104); setContrast(96); setSaturate(88); setGrayscale(0); setSepia(38); }}>Vintage</button>
+              </div>
+            </div>
             <div><label className="mk-label">Brightness ({brightness}%)</label><input type="range" className="mk-range" min={30} max={200} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} /></div>
             <div><label className="mk-label">Contrast ({contrast}%)</label><input type="range" className="mk-range" min={30} max={200} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Saturation ({saturate}%)</label><input type="range" className="mk-range" min={0} max={220} value={saturate} onChange={(e) => setSaturate(Number(e.target.value))} /></div>
             <div><label className="mk-label">Grayscale ({grayscale}%)</label><input type="range" className="mk-range" min={0} max={100} value={grayscale} onChange={(e) => setGrayscale(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Sepia ({sepia}%)</label><input type="range" className="mk-range" min={0} max={100} value={sepia} onChange={(e) => setSepia(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Blur ({blur}px)</label><input type="range" className="mk-range" min={0} max={14} value={blur} onChange={(e) => setBlur(Number(e.target.value))} /></div>
             <div className={styles.toolbarGroup}>
               <button type="button" className="mk-btn mk-btn--sm" onClick={() => setRotate((r) => (r + 90) % 360)}>Rotate 90°</button>
               <button type="button" className="mk-btn mk-btn--sm" onClick={() => setFlipH((f) => !f)}>Flip H</button>

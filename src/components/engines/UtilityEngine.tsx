@@ -27,11 +27,13 @@ export function UtilityEngine({ tool }: { tool: ToolDefinition }) {
   // 1. QR Code Generator (URL, Wi-Fi, vCard, Email, SMS)
   if (tool.mode === "qr") {
     const qrType = (tool.config?.qrType as string) || "url";
-    const [text, setText] = useState("https://mellokit.com");
+    const [text, setText] = useState("https://mellokit.vercel.app");
     const [ssid, setSsid] = useState("Campus_WiFi");
     const [wifiPass, setWifiPass] = useState("study2026");
     const [vName, setVName] = useState("Alex Chen");
     const [vEmail, setVEmail] = useState("alex@university.edu");
+    const [qrDark, setQrDark] = useState("#18181b");
+    const [qrLight, setQrLight] = useState("#ffffff");
     const [dataUrl, setDataUrl] = useState("");
     const [svgOut, setSvgOut] = useState("");
 
@@ -48,9 +50,10 @@ export function UtilityEngine({ tool }: { tool: ToolDefinition }) {
 
     useEffect(() => {
       if (!payload.trim()) return;
-      void QRCode.toDataURL(payload, { width: 512, margin: 2 }).then(setDataUrl);
-      void QRCode.toString(payload, { type: "svg", margin: 2 }).then(setSvgOut);
-    }, [payload]);
+      const color = { dark: qrDark, light: qrLight };
+      void QRCode.toDataURL(payload, { width: 512, margin: 2, color }).then(setDataUrl);
+      void QRCode.toString(payload, { type: "svg", margin: 2, color }).then(setSvgOut);
+    }, [payload, qrDark, qrLight]);
 
     const savePng = async () => {
       if (!dataUrl) return;
@@ -81,6 +84,17 @@ export function UtilityEngine({ tool }: { tool: ToolDefinition }) {
           </div>
         </div>
         <aside className={styles.inspector}>
+          <div className="mk-section-title">QR Colors</div>
+          <div className={styles.fieldRow}>
+            <div>
+              <label className="mk-label">Foreground</label>
+              <input type="color" value={qrDark} onChange={(e) => setQrDark(e.target.value)} style={{ width: "100%", height: 34 }} aria-label="QR foreground color" />
+            </div>
+            <div>
+              <label className="mk-label">Background</label>
+              <input type="color" value={qrLight} onChange={(e) => setQrLight(e.target.value)} style={{ width: "100%", height: 34 }} aria-label="QR background color" />
+            </div>
+          </div>
           <div className="mk-section-title">Export QR Code</div>
           <button type="button" className="mk-btn mk-btn--primary" onClick={savePng}><Download size={13} /> Download PNG (512px)</button>
           <button type="button" className="mk-btn" onClick={() => downloadText(svgOut, `${tool.slug}.svg`, "image/svg+xml")}><Download size={13} /> Download SVG</button>

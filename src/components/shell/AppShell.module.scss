@@ -222,9 +222,9 @@
 }
 
 .subLink {
-  display: flex;
-  align-items: center;
+  display: block;
   height: 29px;
+  line-height: 29px;
   padding: 0 9px;
   border-radius: 7px;
   font-size: 12.5px;

@@ -10,7 +10,7 @@ import styles from "./EngineWorkspace.module.scss";
 
 const SAMPLE_JSON = `{
   "app": "Mellokit",
-  "tools": 548,
+  "tools": 572,
   "localOnly": true,
   "categories": ["student", "pdf", "images", "developer"],
   "privacy": {

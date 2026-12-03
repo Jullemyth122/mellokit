@@ -19,6 +19,9 @@ export function DataEngine({ tool }: { tool: ToolDefinition }) {
   const { notify, consumePendingFile } = useMellokit();
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
   const [filter, setFilter] = useState("");
+  const [sortCol, setSortCol] = useState<string | null>(null);
+  const [sortAsc, setSortAsc] = useState(true);
+  const [exportFmt, setExportFmt] = useState<string>((tool.config?.format as string) || "json");
   const [numInput, setNumInput] = useState("72, 85, 91, 88, 79, 95, 84, 88, 90, 77");
   const [xyInput, setXyInput] = useState("1, 2.1\n2, 3.9\n3, 6.2\n4, 7.8\n5, 10.1");
 
@@ -169,10 +172,20 @@ export function DataEngine({ tool }: { tool: ToolDefinition }) {
   }, [csvText]);
 
   const filtered = useMemo(() => {
-    if (!filter.trim()) return parsed.rows;
-    const q = filter.toLowerCase();
-    return parsed.rows.filter((r) => Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(q)));
-  }, [parsed.rows, filter]);
+    const base = !filter.trim()
+      ? parsed.rows
+      : parsed.rows.filter((r) =>
+          Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(filter.toLowerCase()))
+        );
+    if (!sortCol) return base;
+    return [...base].sort((a, b) => {
+      const av = a[sortCol] ?? "";
+      const bv = b[sortCol] ?? "";
+      const an = Number(av), bn = Number(bv);
+      const cmp = Number.isFinite(an) && Number.isFinite(bn) ? an - bn : String(av).localeCompare(String(bv));
+      return sortAsc ? cmp : -cmp;
+    });
+  }, [parsed.rows, filter, sortCol, sortAsc]);
 
   const exportOutput = (fmt: string) => {
     if (fmt === "json") return JSON.stringify(filtered, null, 2);
@@ -233,8 +246,19 @@ export function DataEngine({ tool }: { tool: ToolDefinition }) {
         <button type="button" className="mk-btn mk-btn--sm" onClick={() => applyClean("dedupe")}>Dedupe</button>
         <button type="button" className="mk-btn mk-btn--sm" onClick={() => applyClean("normalize-headers")}>snake_case</button>
         <button type="button" className="mk-btn mk-btn--sm" onClick={() => applyClean("transpose")}>Transpose</button>
-        <button type="button" className="mk-btn mk-btn--primary mk-btn--sm" onClick={() => copy(exportOutput((tool.config?.format as string) || "json"))}>
-          <Copy size={12} /> Copy {((tool.config?.format as string) || "JSON").toUpperCase()}
+        <select className="mk-select" style={{ width: 112, height: 30, fontSize: 12 }} value={exportFmt} aria-label="Export format" onChange={(e) => setExportFmt(e.target.value)}>
+          <option value="json">JSON</option>
+          <option value="csv">CSV</option>
+          <option value="sql">SQL</option>
+          <option value="markdown">Markdown</option>
+          <option value="html">HTML</option>
+          <option value="tsv">TSV</option>
+        </select>
+        <button type="button" className="mk-btn mk-btn--primary mk-btn--sm" onClick={() => copy(exportOutput(exportFmt))}>
+          <Copy size={12} /> Copy {exportFmt.toUpperCase()}
+        </button>
+        <button type="button" className="mk-btn mk-btn--sm" onClick={() => downloadText(exportOutput(exportFmt), `dataset.${exportFmt === "markdown" ? "md" : exportFmt}`)}>
+          <Download size={12} /> Export
         </button>
       </div>
 
@@ -398,7 +422,23 @@ export function DataEngine({ tool }: { tool: ToolDefinition }) {
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
-          <thead><tr>{parsed.fields.map((f) => <th key={f}>{f}</th>)}</tr></thead>
+          <thead>
+            <tr>
+              {parsed.fields.map((f) => (
+                <th
+                  key={f}
+                  style={{ cursor: "pointer", userSelect: "none" }}
+                  title={`Sort by ${f}`}
+                  onClick={() => {
+                    if (sortCol === f) setSortAsc((v) => !v);
+                    else { setSortCol(f); setSortAsc(true); }
+                  }}
+                >
+                  {f} {sortCol === f ? (sortAsc ? "↑" : "↓") : ""}
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
             {filtered.slice(0, 50).map((r, i) => (
               <tr key={i}>{parsed.fields.map((f) => <td key={f}>{r[f]}</td>)}</tr>
