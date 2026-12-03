@@ -36,6 +36,7 @@ import { useMellokit } from "@/context/MellokitContext";
 import { downloadBlob, downloadText, formatBytes } from "@/lib/storage";
 import styles from "./EngineWorkspace.module.scss";
 import ed from "./PdfEditorWorkspace.module.scss";
+import { VisualPdfEditor } from "./VisualPdfEditor";
 
 type EditorTool =
   | "edit-text"
@@ -292,6 +293,13 @@ function moveAnnotation(ann: PageAnnotation, dx: number, dy: number): PageAnnota
 }
 
 export function PdfEngine({ tool }: { tool: ToolDefinition }) {
+  if (tool.mode === "visual-editor") {
+    return <VisualPdfEditor tool={tool} />;
+  }
+  return <PdfUtilityEngine tool={tool} />;
+}
+
+function PdfUtilityEngine({ tool }: { tool: ToolDefinition }) {
   const { notify, addTrayFile, consumePendingFile, setStatusText } = useMellokit();
   const [files, setFiles] = useState<File[]>([]);
   const [pageCounts, setPageCounts] = useState<number[]>([]);
