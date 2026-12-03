@@ -31,6 +31,7 @@ import { useMellokit } from "@/context/MellokitContext";
 import { downloadBlob, formatBytes } from "@/lib/storage";
 import { CategoryIcon } from "./CategoryIcon";
 import { CommandPalette } from "./CommandPalette";
+import { MellokitLogo } from "./MellokitLogo";
 import styles from "./AppShell.module.scss";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -104,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={styles.brandLink}
             onClick={() => setMobileOpen(false)}
           >
-            <span className={styles.brandMark}>M</span>
+            <MellokitLogo size={32} idSuffix="sidebar" />
             {!isCollapsed && (
               <>
                 <span className={styles.brandName}>Mellokit</span>

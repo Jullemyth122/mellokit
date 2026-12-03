@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, GraduationCap, ShieldCheck, Sparkles } from "
 import { CATEGORIES } from "@/data/categories";
 import { ALL_TOOLS, TOOLS_BY_CATEGORY, TOTAL_TOOLS } from "@/data/tools";
 import { CategoryIcon } from "@/components/shell/CategoryIcon";
+import { MellokitLogo } from "@/components/shell/MellokitLogo";
 import { UniversalDropzone } from "@/components/shell/UniversalDropzone";
 import { buildHomeMetadata } from "@/lib/seo";
 import styles from "@/components/pages/Pages.module.scss";
@@ -31,6 +32,7 @@ export default function HomePage() {
     <div className={styles.page}>
       <section className={styles.heroCard}>
         <div className={styles.heroBadgeRow}>
+          <MellokitLogo size={40} idSuffix="hero" />
           <span className="mk-pill mk-pill--campus">
             <GraduationCap size={13} />
             Built for Students &amp; Everyday Work

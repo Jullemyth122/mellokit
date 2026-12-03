@@ -20,23 +20,16 @@ export default function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 15,
-              background: "linear-gradient(135deg, #4f46e5, #7c3aed, #f59e0b)",
-              color: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 30,
-              fontWeight: 800,
-            }}
-          >
-            M
-          </div>
-          <span style={{ fontSize: 36, fontWeight: 800, color: "#1c1917" }}>
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="#4f46e5" />
+            <rect x="18" y="13" width="28" height="28" rx="10" fill="#FFFDF9" stroke="#1E1B4B" strokeWidth="2.4" />
+            <circle cx="26.5" cy="25.5" r="2.2" fill="#1E1B4B" />
+            <circle cx="37.5" cy="25.5" r="2.2" fill="#1E1B4B" />
+            <path d="M29.2 28.2C30.2 30.2 33.8 30.2 34.8 28.2" stroke="#1E1B4B" strokeWidth="2.1" strokeLinecap="round" />
+            <rect x="11" y="34" width="42" height="20" rx="6" fill="#FB923C" stroke="#1E1B4B" strokeWidth="2.4" />
+            <rect x="27" y="37" width="10" height="7" rx="2.5" fill="#FEF08A" stroke="#1E1B4B" strokeWidth="2" />
+          </svg>
+          <span style={{ fontSize: 38, fontWeight: 800, color: "#1c1917" }}>
             Mellokit
           </span>
           <span
