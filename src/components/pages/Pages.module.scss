@@ -1,23 +1,48 @@
 @use "@/styles/mixins" as *;
 
 .page {
+  width: 100%;
   max-width: 1180px;
+  min-width: 0;
   margin: 0 auto;
-  padding: 28px 28px 64px;
+  padding: 28px 28px 68px;
   display: flex;
   flex-direction: column;
   gap: 32px;
 
   @include bp-sm {
-    padding: 20px 16px 48px;
-    gap: 24px;
+    padding: 16px 12px 48px;
+    gap: 22px;
+  }
+}
+
+// Warm Campus Study-Desk Hero Card
+.heroCard {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 52%, #fefce8 100%);
+  border: 1.5px solid var(--border-default);
+  border-radius: 22px;
+  padding: 32px 32px 28px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: relative;
+  overflow: hidden;
+
+  :global([data-theme="dark"]) & {
+    background: linear-gradient(135deg, #191d2b 0%, #1d1c36 60%, #24211b 100%);
+  }
+
+  @include bp-sm {
+    padding: 22px 18px;
+    border-radius: 18px;
   }
 }
 
 .hero {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .heroBadgeRow {
@@ -28,19 +53,144 @@
 }
 
 .heroTitle {
-  font-size: clamp(28px, 3.6vw, 42px);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 800;
   letter-spacing: -0.035em;
-  line-height: 1.12;
+  line-height: 1.09;
   color: var(--fg-primary);
-  max-width: 720px;
+  max-width: 780px;
+}
+
+.highlighter {
+  display: inline;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(
+    180deg,
+    transparent 44%,
+    var(--accent-highlight) 44%,
+    var(--accent-highlight) 95%,
+    transparent 95%
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.heroSubRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .heroSub {
   font-size: 15px;
   color: var(--fg-secondary);
-  max-width: 640px;
-  line-height: 1.6;
+  max-width: 630px;
+  line-height: 1.65;
+}
+
+.handNote {
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--accent-brand);
+  transform: rotate(-2deg);
+  white-space: nowrap;
+
+  @include bp-sm {
+    display: none;
+  }
+}
+
+// Student "I need to..." quick chips
+.quickActionsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.quickActionsLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-tertiary);
+  letter-spacing: 0.02em;
+}
+
+.quickChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quickChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-primary);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 120ms ease, transform 110ms ease, box-shadow 120ms ease, color 120ms ease;
+
+  &:hover {
+    border-color: var(--accent-brand);
+    color: var(--accent-brand);
+    transform: translateY(-1.5px);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.chipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+// Category quick-jump strip
+.catStrip {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  @include thin-scrollbar;
+}
+
+.catPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-primary);
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+  transition: transform 110ms ease, border-color 120ms ease, box-shadow 120ms ease;
+
+  &:hover {
+    transform: translateY(-1.5px);
+    border-color: var(--accent-brand-border);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.catPillCount {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.72;
 }
 
 .heroStats {
@@ -54,60 +204,70 @@
 }
 
 .statCard {
-  @include hairline-card;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
   padding: 14px 16px;
+  box-shadow: var(--shadow-xs);
 }
 
 .statValue {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--fg-primary);
 }
 
 .statLabel {
   font-size: 12px;
+  font-weight: 500;
   color: var(--fg-tertiary);
   margin-top: 2px;
 }
 
 .sectionHeader {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sectionTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .sectionTitle {
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
   color: var(--fg-primary);
 }
 
 .sectionLink {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--fg-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-brand);
 
   &:hover {
-    color: var(--fg-primary);
+    text-decoration: underline;
   }
 }
 
 .cardGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 12px;
 }
 
 .featuredGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 
   @include bp-md {
     grid-template-columns: 1fr;
@@ -115,18 +275,54 @@
 }
 
 .toolCard {
-  @include hairline-card;
-  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transition: border-color 120ms ease, box-shadow 120ms ease, transform 100ms ease;
+  gap: 9px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
 
   &:hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-sm);
-    transform: translateY(-1px);
+    border-color: var(--accent-brand-border);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
   }
+}
+
+.featuredCard {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+
+  &:hover {
+    border-color: var(--accent-brand);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2.5px);
+  }
+}
+
+.featuredBanner {
+  padding: 18px 18px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.featuredBody {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
 }
 
 .toolCardTop {
@@ -137,9 +333,9 @@
 }
 
 .toolIcon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -147,59 +343,76 @@
 }
 
 .toolCardName {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
   color: var(--fg-primary);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .toolCardDesc {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--fg-secondary);
-  line-height: 1.45;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+.openCue {
+  margin-top: auto;
+  padding-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-brand);
+}
+
+// Category Hero Banner (pastel sticker tinted!)
 .catBanner {
-  @include hairline-card;
-  padding: 24px 26px;
-  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-default);
+  border-radius: 20px;
+  padding: 26px 28px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
 }
 
 .catIndex {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--fg-tertiary);
+  font-weight: 700;
+  opacity: 0.8;
   margin-bottom: 6px;
 }
 
 .catTitle {
-  font-size: 28px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--fg-primary);
 }
 
 .catTagline {
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--fg-secondary);
   margin-top: 6px;
-  max-width: 620px;
+  max-width: 600px;
+  line-height: 1.55;
 }
 
 // Tool Page Header & Below-Fold SEO
 .toolHeader {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-elevated);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -210,21 +423,23 @@
 .toolHeaderLeft {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 13px;
   min-width: 0;
 }
 
 .toolTitle {
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: var(--fg-primary);
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .toolSub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--fg-secondary);
+  margin-top: 2px;
 }
 
 .toolHeaderActions {
@@ -234,9 +449,9 @@
 }
 
 .toolSeoSection {
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
-  padding: 28px 24px 56px;
+  padding: 32px 24px 60px;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -245,46 +460,53 @@
 .faqGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .faqCard {
-  @include hairline-card;
-  padding: 16px;
-  background: var(--bg-subtle);
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-xs);
 
   h3 {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 700;
     color: var(--fg-primary);
     margin-bottom: 6px;
   }
 
   p {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--fg-secondary);
-    line-height: 1.55;
+    line-height: 1.6;
   }
 }
 
 .settingRow {
-  @include hairline-card;
-  padding: 16px 18px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  box-shadow: var(--shadow-xs);
 }
 
 .settingTitle {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
   color: var(--fg-primary);
 }
 
 .settingDesc {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--fg-secondary);
   margin-top: 2px;
 }

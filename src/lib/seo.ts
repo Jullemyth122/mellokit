@@ -5,7 +5,7 @@ import type { CategoryMeta, ToolDefinition, ToolFAQ } from "@/types/tool";
 
 export const SITE_NAME = "Mellokit";
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://mellokit.com";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://mellokit.vercel.app";
 export const SITE_DESCRIPTION = `${TOTAL_TOOLS} free, fast, private browser tools for students, developers, designers, and everyday files. No sign-up, no upload — everything runs 100% locally on your device.`;
 
 export function buildHomeMetadata(): Metadata {

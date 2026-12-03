@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   background: var(--bg-subtle);
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-default);
   transition: width 160ms ease;
   z-index: var(--z-sidebar);
 
@@ -24,7 +24,7 @@
   @include bp-md {
     position: fixed;
     inset: 0 auto 0 0;
-    width: 268px;
+    width: 274px;
     transform: translateX(-100%);
     box-shadow: var(--shadow-lg);
     transition: transform 180ms ease;
@@ -42,7 +42,8 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(10, 10, 10, 0.35);
+    background: rgba(28, 25, 23, 0.35);
+    backdrop-filter: blur(2px);
     z-index: 15;
   }
 }
@@ -60,68 +61,73 @@
 .brandLink {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
   @include focus-ring;
 }
 
 .brandMark {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--fg-primary);
-  color: var(--fg-inverted);
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #f59e0b 140%);
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
   letter-spacing: -0.04em;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
   flex-shrink: 0;
 }
 
 .brandName {
-  font-size: 14.5px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--fg-primary);
   @include truncate;
 }
 
 .brandTag {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--fg-tertiary);
-  background: var(--bg-muted);
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-  padding: 1px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-brand);
+  background: var(--accent-brand-soft);
+  border: 1px solid var(--accent-brand-border);
+  border-radius: 999px;
+  padding: 1px 7px;
 }
 
 .searchWrap {
-  padding: 10px 10px 6px;
+  padding: 12px 10px 8px;
   flex-shrink: 0;
 }
 
 .searchBtn {
   width: 100%;
-  height: 34px;
-  padding: 0 9px;
+  height: 38px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
   gap: 8px;
   border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-default);
   color: var(--fg-tertiary);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 500;
   box-shadow: var(--shadow-xs);
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
   @include focus-ring;
 
   &:hover {
-    border-color: var(--border-strong);
-    color: var(--fg-secondary);
+    border-color: var(--accent-brand-border);
+    color: var(--fg-primary);
+    box-shadow: var(--shadow-sm);
   }
 }
 
@@ -136,34 +142,35 @@
 .navScroll {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 8px 12px;
+  padding: 4px 10px 14px;
   @include thin-scrollbar;
 }
 
 .navGroup {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .navGroupLabel {
-  padding: 4px 8px 5px;
+  padding: 4px 10px 6px;
+  font-family: var(--font-display);
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--fg-muted);
+  color: var(--fg-tertiary);
 }
 
 .navLink {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 32px;
-  padding: 0 8px;
+  gap: 10px;
+  height: 35px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--fg-secondary);
-  transition: background 100ms ease, color 100ms ease;
+  transition: background 110ms ease, color 110ms ease, transform 100ms ease;
   @include focus-ring;
 
   &:hover {
@@ -172,16 +179,18 @@
   }
 
   &[data-active="true"] {
-    background: var(--bg-active);
-    color: var(--fg-primary);
-    font-weight: 600;
+    background: var(--bg-elevated);
+    color: var(--accent-brand);
+    font-weight: 700;
+    box-shadow: var(--shadow-xs);
+    border: 1px solid var(--border-default);
   }
 }
 
 .navIcon {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -195,26 +204,31 @@
 
 .navCount {
   font-size: 11px;
-  color: var(--fg-muted);
+  font-weight: 600;
+  color: var(--fg-tertiary);
+  background: var(--bg-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
   font-variant-numeric: tabular-nums;
 }
 
 .subList {
-  margin: 2px 0 6px 18px;
+  margin: 4px 0 8px 20px;
   padding-left: 10px;
-  border-left: 1px solid var(--border-default);
+  border-left: 2px solid var(--accent-brand-border);
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .subLink {
   display: flex;
   align-items: center;
-  height: 27px;
-  padding: 0 8px;
-  border-radius: 5px;
-  font-size: 12px;
+  height: 29px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--fg-secondary);
   @include truncate;
 
@@ -224,14 +238,14 @@
   }
 
   &[data-active="true"] {
-    background: var(--fg-primary);
-    color: var(--fg-inverted);
-    font-weight: 500;
+    background: var(--accent-primary);
+    color: #ffffff;
+    font-weight: 600;
   }
 }
 
 .sidebarFooter {
-  padding: 8px;
+  padding: 10px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
@@ -239,27 +253,40 @@
   flex-shrink: 0;
 }
 
-// Right Main Area
+// Main Notebook Canvas Area
 .mainColumn {
   flex: 1;
   min-width: 0;
+  width: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--dot-grid-color) 1.15px, transparent 1.15px);
+  background-size: 22px 22px;
 }
 
 .topbar {
   height: var(--topbar-height);
-  padding: 0 18px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  background: rgba(251, 249, 245, 0.88);
+  backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
   z-index: var(--z-topbar);
+
+  @include bp-sm {
+    padding: 0 12px;
+  }
+
+  :global([data-theme="dark"]) & {
+    background: rgba(17, 19, 28, 0.86);
+  }
 }
 
 .topbarLeft {
@@ -281,21 +308,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--fg-tertiary);
   min-width: 0;
 
   a:hover {
-    color: var(--fg-primary);
+    color: var(--accent-brand);
   }
 }
 
 .shortcuts {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--fg-tertiary);
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--fg-secondary);
 
   @include bp-sm {
     display: none;
@@ -304,7 +331,7 @@
   span {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
   }
 }
 
@@ -318,15 +345,17 @@
 .content {
   flex: 1;
   min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   @include thin-scrollbar;
 }
 
-// Persistent Local File Tray (Tool Chaining!)
+// Persistent Local File Tray
 .tray {
   border-top: 1px solid var(--border-default);
   background: var(--bg-subtle);
-  padding: 8px 16px;
+  padding: 8px 18px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -339,9 +368,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--fg-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-brand);
   white-space: nowrap;
 }
 
@@ -357,12 +386,13 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 30px;
-  padding: 0 8px 0 10px;
-  background: var(--bg-canvas);
+  height: 32px;
+  padding: 0 8px 0 11px;
+  background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   font-size: 12px;
+  font-weight: 500;
   color: var(--fg-primary);
   white-space: nowrap;
   box-shadow: var(--shadow-xs);
@@ -378,10 +408,10 @@
   align-items: center;
   gap: 3px;
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--accent-brand);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
 
   &:hover {
     background: var(--accent-brand-soft);
@@ -390,13 +420,14 @@
 
 .statusBar {
   height: var(--statusbar-height);
-  padding: 0 16px;
+  padding: 0 18px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 11.5px;
+  font-weight: 500;
   color: var(--fg-tertiary);
   flex-shrink: 0;
   gap: 12px;
@@ -409,13 +440,13 @@
 .statusLeft {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   @include truncate;
 }
 
 .statusRight {
   white-space: nowrap;
-  color: var(--fg-muted);
+  color: var(--fg-tertiary);
 
   @include bp-sm {
     display: none;

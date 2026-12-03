@@ -2,24 +2,22 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clipboard, FileUp, Upload, X } from "lucide-react";
+import { ArrowRight, FileUp, Sparkles, X } from "lucide-react";
 import { suggestToolsForFile } from "@/data/tools";
 import { useMellokit } from "@/context/MellokitContext";
 import { formatBytes } from "@/lib/storage";
 import styles from "./UniversalDropzone.module.scss";
 
-const SUPPORTED_TAGS = [
-  "PDF",
-  "PNG",
-  "JPG",
-  "WEBP",
-  "SVG",
-  "CSV",
-  "JSON",
-  "ZIP",
-  "MP3 / WAV",
-  "MP4",
-  "TXT / MD",
+const SUPPORTED_TAGS: { label: string; cat: string }[] = [
+  { label: "PDF", cat: "pdf" },
+  { label: "PNG / JPG", cat: "images" },
+  { label: "WEBP / SVG", cat: "design" },
+  { label: "CSV", cat: "data" },
+  { label: "JSON", cat: "developer" },
+  { label: "ZIP", cat: "files" },
+  { label: "MP3 / WAV", cat: "media" },
+  { label: "MP4", cat: "social" },
+  { label: "TXT / MD", cat: "text" },
 ];
 
 export function UniversalDropzone() {
@@ -95,38 +93,42 @@ export function UniversalDropzone() {
       <div className={styles.dropTop}>
         <div className={styles.dropIntro}>
           <div className={styles.dropIcon}>
-            <Upload size={20} strokeWidth={1.8} />
+            <Sparkles size={22} strokeWidth={2} />
           </div>
           <div>
             <div className={styles.dropTitle}>
-              Universal Drop — drop any file and pick your tool
+              Drop homework, slides, photos, or code right here
             </div>
             <div className={styles.dropSub}>
-              We detect the format locally and preload it straight into the right workspace.
+              We auto-detect the file locally and open the exact tools you need in 1 click.
             </div>
           </div>
         </div>
 
         <div className={styles.dropActions}>
+          <span className={styles.handHint}>or Ctrl+V!</span>
           <button
             type="button"
-            className="mk-btn mk-btn--primary"
+            className="mk-btn mk-btn--primary mk-btn--lg"
             onClick={() => inputRef.current?.click()}
           >
-            <FileUp size={14} />
-            Choose file
+            <FileUp size={15} />
+            Pick a file
           </button>
-          <span className="mk-pill">
-            <Clipboard size={11} />
-            or Ctrl+V
-          </span>
         </div>
       </div>
 
       <div className={styles.formats}>
         {SUPPORTED_TAGS.map((tag) => (
-          <span key={tag} className={styles.formatTag}>
-            {tag}
+          <span
+            key={tag.label}
+            className={styles.formatTag}
+            style={{
+              background: `var(--cat-${tag.cat}-bg)`,
+              color: `var(--cat-${tag.cat}-fg)`,
+            }}
+          >
+            {tag.label}
           </span>
         ))}
       </div>
@@ -160,7 +162,7 @@ export function UniversalDropzone() {
                   <div className={styles.suggestName}>{tool.name}</div>
                   <div className={styles.suggestDesc}>{tool.shortDesc}</div>
                 </div>
-                <ArrowRight size={14} style={{ flexShrink: 0, color: "var(--fg-tertiary)" }} />
+                <ArrowRight size={14} style={{ flexShrink: 0, color: "var(--accent-brand)" }} />
               </button>
             ))}
           </div>

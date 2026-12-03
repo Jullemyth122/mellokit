@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Search } from "lucide-react";
 import type { CategoryMeta, ToolDefinition } from "@/types/tool";
 import { CategoryIcon } from "@/components/shell/CategoryIcon";
 import styles from "./Pages.module.scss";
@@ -30,34 +30,42 @@ export function CategoryDirectoryClient({
 
   return (
     <div className={styles.page}>
-      <section className={styles.catBanner}>
+      <section
+        className={styles.catBanner}
+        style={{
+          background: `linear-gradient(135deg, var(--bg-elevated) 0%, var(--cat-${category.colorVar}-bg) 100%)`,
+        }}
+      >
         <div>
-          <div className={styles.catIndex}>
-            {category.index} / 13 · {category.shortName.toUpperCase()}
+          <div
+            className={styles.catIndex}
+            style={{ color: `var(--cat-${category.colorVar}-fg)` }}
+          >
+            TOOLKIT {category.index} / 13 · {category.shortName.toUpperCase()}
           </div>
           <h1 className={styles.catTitle}>{category.name}</h1>
           <p className={styles.catTagline}>{category.tagline}</p>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 10 }}>
           <span className="mk-pill mk-pill--local">
             <span className="mk-dot" />
-            {tools.length} Local Tools
+            {tools.length} Free Local Tools
           </span>
-          <div style={{ position: "relative", width: 240 }}>
+          <div style={{ position: "relative", width: 250 }}>
             <Search
               size={14}
               style={{
                 position: "absolute",
-                left: 10,
+                left: 11,
                 top: "50%",
                 transform: "translateY(-50%)",
-                color: "var(--fg-muted)",
+                color: "var(--fg-tertiary)",
               }}
             />
             <input
               className="mk-input"
-              style={{ paddingLeft: 32 }}
-              placeholder={`Filter ${category.shortName.toLowerCase()} tools...`}
+              style={{ paddingLeft: 34 }}
+              placeholder={`Search ${category.shortName.toLowerCase()} tools...`}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -68,32 +76,48 @@ export function CategoryDirectoryClient({
       {!filter.trim() && featured.length > 0 && (
         <section>
           <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>Featured</h2>
+            <h2 className={styles.sectionTitle}>Top Picks</h2>
           </div>
           <div className={styles.featuredGrid}>
             {featured.map((tool) => (
               <Link
                 key={tool.slug}
                 href={`/tools/${tool.slug}`}
-                className={styles.toolCard}
-                style={{ padding: 18 }}
+                className={styles.featuredCard}
               >
-                <div className={styles.toolCardTop}>
+                <div
+                  className={styles.featuredBanner}
+                  style={{
+                    background: `var(--cat-${category.colorVar}-bg)`,
+                    color: `var(--cat-${category.colorVar}-fg)`,
+                  }}
+                >
                   <span
-                    className={styles.toolIcon}
                     style={{
-                      background: `var(--cat-${category.colorVar}-bg)`,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: "var(--bg-elevated)",
                       color: `var(--cat-${category.colorVar}-fg)`,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxShadow: "var(--shadow-xs)",
                     }}
                   >
-                    <CategoryIcon category={category.id} size={15} />
+                    <CategoryIcon category={category.id} size={18} />
                   </span>
-                  <span className="mk-pill">Featured</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.05em" }}>
+                    FEATURED
+                  </span>
                 </div>
-                <div className={styles.toolCardName} style={{ fontSize: 15 }}>
-                  {tool.name}
+                <div className={styles.featuredBody}>
+                  <div className={styles.toolCardName}>{tool.name}</div>
+                  <p className={styles.toolCardDesc}>{tool.shortDesc}</p>
+                  <span className={styles.openCue}>
+                    Open tool <ArrowRight size={13} />
+                  </span>
                 </div>
-                <p className={styles.toolCardDesc}>{tool.shortDesc}</p>
               </Link>
             ))}
           </div>
@@ -122,7 +146,7 @@ export function CategoryDirectoryClient({
               >
                 <div className={styles.toolCardTop}>
                   <span className={styles.toolCardName}>{tool.name}</span>
-                  <ArrowUpRight size={14} style={{ color: "var(--fg-muted)" }} />
+                  <ArrowUpRight size={15} style={{ color: "var(--fg-muted)" }} />
                 </div>
                 <p className={styles.toolCardDesc}>{tool.shortDesc}</p>
               </Link>

@@ -1,22 +1,30 @@
 @use "@/styles/mixins" as *;
 
 .dropCard {
-  background: var(--bg-subtle);
-  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-elevated);
+  border: 2px dashed var(--accent-brand-border);
   border-radius: var(--radius-lg);
-  padding: 26px 24px;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  padding: 24px 26px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+
+  &:hover {
+    border-color: var(--accent-brand);
+    box-shadow: var(--shadow-md);
+  }
 
   &[data-dragging="true"] {
     border-color: var(--accent-brand);
     background: var(--accent-brand-soft);
-    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.08);
+    box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.14);
+    transform: scale(1.005);
   }
 }
 
 .dropTop {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
@@ -25,26 +33,36 @@
 .dropIntro {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 15px;
+  min-width: 0;
+  flex: 1 1 240px;
+
+  > div:last-child {
+    min-width: 0;
+  }
 }
 
 .dropIcon {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-default);
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border: 1px solid var(--accent-brand-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--fg-primary);
-  box-shadow: var(--shadow-xs);
+  color: var(--accent-brand);
   flex-shrink: 0;
+
+  :global([data-theme="dark"]) & {
+    background: var(--accent-brand-soft);
+  }
 }
 
 .dropTitle {
-  font-size: 16px;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--fg-primary);
 }
@@ -58,31 +76,41 @@
 .dropActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+
+.handHint {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent-brand);
+  white-space: nowrap;
+
+  @include bp-sm {
+    display: none;
+  }
 }
 
 .formats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
   margin-top: 16px;
 }
 
 .formatTag {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 500;
-  color: var(--fg-secondary);
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  padding: 2px 7px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
 }
 
 .loadedBox {
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid var(--border-default);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .loadedHeader {
@@ -97,21 +125,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--fg-primary);
 }
 
 .fileSize {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--fg-tertiary);
 }
 
 .suggestGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 9px;
 }
 
 .suggestBtn {
@@ -119,22 +147,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
+  background: var(--bg-subtle);
   border: 1px solid var(--border-default);
   text-align: left;
-  box-shadow: var(--shadow-xs);
-  transition: border-color 120ms ease, transform 100ms ease;
+  transition: border-color 120ms ease, background 120ms ease, transform 100ms ease;
 
   &:hover {
-    border-color: var(--fg-primary);
+    border-color: var(--accent-brand);
+    background: var(--accent-brand-soft);
     transform: translateY(-1px);
   }
 }
 
 .suggestName {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fg-primary);
 }

@@ -119,9 +119,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => updateSettings({ sidebarCollapsed: !isCollapsed })}
           >
             {isCollapsed ? (
-              <PanelLeftOpen size={15} />
+              <PanelLeftOpen size={16} />
             ) : (
-              <PanelLeftClose size={15} />
+              <PanelLeftClose size={16} />
             )}
           </button>
         </div>
@@ -133,10 +133,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setCmdOpen(true)}
             aria-label="Search tools"
           >
-            <Search size={14} style={{ flexShrink: 0 }} />
+            <Search size={14} style={{ flexShrink: 0, color: "var(--accent-brand)" }} />
             {!isCollapsed && (
               <>
-                <span className={styles.searchLabel}>Search tools...</span>
+                <span className={styles.searchLabel}>Find any tool...</span>
                 <kbd className="mk-kbd">⌘K</kbd>
               </>
             )}
@@ -151,9 +151,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           >
             <span className={styles.navIcon}>
-              <Home size={15} strokeWidth={1.85} />
+              <Home size={15} strokeWidth={2} />
             </span>
-            {!isCollapsed && <span className={styles.navText}>Home</span>}
+            {!isCollapsed && <span className={styles.navText}>Study Desk</span>}
           </Link>
           <Link
             href="/recent"
@@ -162,7 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           >
             <span className={styles.navIcon}>
-              <Clock size={15} strokeWidth={1.85} />
+              <Clock size={15} strokeWidth={2} />
             </span>
             {!isCollapsed && <span className={styles.navText}>Recent</span>}
           </Link>
@@ -173,14 +173,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           >
             <span className={styles.navIcon}>
-              <Star size={15} strokeWidth={1.85} />
+              <Star size={15} strokeWidth={2} />
             </span>
             {!isCollapsed && <span className={styles.navText}>Favorites</span>}
           </Link>
 
           <div className={styles.navGroup}>
             {!isCollapsed && (
-              <div className={styles.navGroupLabel}>Categories</div>
+              <div className={styles.navGroupLabel}>Toolkits</div>
             )}
             {CATEGORIES.map((cat) => {
               const tools = TOOLS_BY_CATEGORY[cat.id];
@@ -202,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         color: `var(--cat-${cat.colorVar}-fg)`,
                       }}
                     >
-                      <CategoryIcon category={cat.id} size={13} />
+                      <CategoryIcon category={cat.id} size={14} />
                     </span>
                     {!isCollapsed && (
                       <>
@@ -230,7 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className={styles.subLink}
                         onClick={() => setMobileOpen(false)}
                       >
-                        All {tools.length} tools →
+                        See all {tools.length} →
                       </Link>
                     </div>
                   )}
@@ -248,7 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           >
             <span className={styles.navIcon}>
-              <Shield size={15} strokeWidth={1.85} />
+              <Shield size={15} strokeWidth={2} />
             </span>
             {!isCollapsed && (
               <span className={styles.navText}>Privacy & Safety</span>
@@ -261,7 +261,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           >
             <span className={styles.navIcon}>
-              <Settings size={15} strokeWidth={1.85} />
+              <Settings size={15} strokeWidth={2} />
             </span>
             {!isCollapsed && <span className={styles.navText}>Settings</span>}
           </Link>
@@ -277,21 +277,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Open navigation menu"
               onClick={() => setMobileOpen(true)}
             >
-              <Menu size={16} />
+              <Menu size={18} />
             </button>
 
             {pathname === "/" ? (
               <div className={styles.shortcuts}>
                 <span>
-                  <kbd className="mk-kbd">⌘K</kbd> Search {TOTAL_TOOLS} tools
+                  <kbd className="mk-kbd">⌘K</kbd> Jump to any of {TOTAL_TOOLS} tools
                 </span>
                 <span>
-                  <kbd className="mk-kbd">Ctrl+V</kbd> Paste any file
+                  <kbd className="mk-kbd">Ctrl+V</kbd> Paste a file or screenshot
                 </span>
               </div>
             ) : (
               <div className={styles.breadcrumb}>
-                <Link href="/">Mellokit</Link>
+                <Link href="/">Desk</Link>
                 <span>/</span>
                 {activeCategoryId && (
                   <>
@@ -301,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {activeTool && (
                       <>
                         <span>/</span>
-                        <span style={{ color: "var(--fg-primary)", fontWeight: 500 }}>
+                        <span style={{ color: "var(--fg-primary)", fontWeight: 600 }}>
                           {activeTool.name}
                         </span>
                       </>
@@ -309,7 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </>
                 )}
                 {!activeCategoryId && (
-                  <span style={{ color: "var(--fg-primary)", fontWeight: 500 }}>
+                  <span style={{ color: "var(--fg-primary)", fontWeight: 600 }}>
                     {pathname.replace("/", "").toUpperCase()}
                   </span>
                 )}
@@ -318,18 +318,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className={styles.topbarRight}>
-            <span className="mk-pill mk-pill--local" title="All files stay strictly inside your browser">
+            <span
+              className="mk-pill mk-pill--local"
+              title="All files stay strictly inside your browser"
+            >
               <span className="mk-dot" />
-              Local · No upload
+              100% Local · Free
             </span>
             <button
               type="button"
               className="mk-btn mk-btn--ghost mk-btn--icon"
               onClick={toggleTheme}
-              aria-label="Toggle color theme"
-              title={settings.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label="Toggle light or dark study mode"
+              title={
+                settings.theme === "dark"
+                  ? "Switch to Day Notebook mode"
+                  : "Switch to Late-Night Study mode"
+              }
             >
-              {settings.theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+              {settings.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </button>
           </div>
         </header>
@@ -341,8 +348,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {trayFiles.length > 0 && (
           <div className={styles.tray} aria-label="Local File Tray">
             <span className={styles.trayLabel}>
-              <Layers size={13} />
-              File Tray ({trayFiles.length})
+              <Layers size={14} />
+              Backpack Tray ({trayFiles.length})
             </span>
             <div className={styles.trayItems}>
               {trayFiles.slice(0, 5).map((item) => (
@@ -394,7 +401,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>{statusText}</span>
           </div>
           <div className={styles.statusRight}>
-            Runs 100% in your browser · Zero uploads · Free forever
+            Saved locally on your device · No sign-ups · Zero uploads
           </div>
         </footer>
       </div>

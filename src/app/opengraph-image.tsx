@@ -11,44 +11,44 @@ export default function OpenGraphImage() {
         style={{
           width: "100%",
           height: "100%",
-          background: "#ffffff",
+          background: "linear-gradient(135deg, #fbf9f5 0%, #eef2ff 55%, #fef9c3 100%)",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
           fontFamily: "sans-serif",
-          border: "1px solid #e4e4e7",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 12,
-              background: "#0a0a0a",
+              width: 52,
+              height: 52,
+              borderRadius: 15,
+              background: "linear-gradient(135deg, #4f46e5, #7c3aed, #f59e0b)",
               color: "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 28,
-              fontWeight: 700,
+              fontSize: 30,
+              fontWeight: 800,
             }}
           >
             M
           </div>
-          <span style={{ fontSize: 32, fontWeight: 700, color: "#0a0a0a" }}>
+          <span style={{ fontSize: 36, fontWeight: 800, color: "#1c1917" }}>
             Mellokit
           </span>
           <span
             style={{
               marginLeft: 12,
               fontSize: 20,
-              padding: "6px 16px",
+              fontWeight: 700,
+              padding: "8px 18px",
               borderRadius: 999,
-              background: "#f0fdf4",
-              color: "#15803d",
-              border: "1px solid #bbf7d0",
+              background: "#ecfdf5",
+              color: "#059669",
+              border: "2px solid #a7f3d0",
             }}
           >
             {TOTAL_TOOLS} Free Local Tools
@@ -59,16 +59,16 @@ export default function OpenGraphImage() {
           <div
             style={{
               fontSize: 64,
-              fontWeight: 700,
+              fontWeight: 800,
               lineHeight: 1.08,
               letterSpacing: "-0.03em",
-              color: "#0a0a0a",
+              color: "#1c1917",
             }}
           >
-            Every everyday tool, right in your browser.
+            Your all-in-one study desk, right in your browser.
           </div>
-          <div style={{ fontSize: 26, color: "#52525b" }}>
-            PDFs · Images · Student GPA &amp; Citations · JSON/CSV · Design · Crypto
+          <div style={{ fontSize: 26, color: "#57534e" }}>
+            GPA &amp; Citations · PDFs · Images · Flashcards · JSON/CSV · Resume Builder
           </div>
         </div>
 
@@ -77,13 +77,14 @@ export default function OpenGraphImage() {
             display: "flex",
             justifyContent: "space-between",
             fontSize: 22,
-            color: "#71717a",
-            borderTop: "1px solid #e4e4e7",
+            fontWeight: 600,
+            color: "#4f46e5",
+            borderTop: "2px solid #e2dacb",
             paddingTop: 24,
           }}
         >
-          <span>No sign-up · No upload · Stored locally</span>
-          <span>mellokit.com</span>
+          <span>100% Free · No Sign-Up · Stored Locally</span>
+          <span>mellokit.vercel.app</span>
         </div>
       </div>
     ),

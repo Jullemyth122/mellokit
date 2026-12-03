@@ -1,6 +1,10 @@
 node_modules/
 .next/
+.vercel/
 out/
 .DS_Store
 *.log
+*.tsbuildinfo
 .env*.local
+
+.vercel

@@ -3,7 +3,7 @@
 ## 1. Executive Summary
 - **Project:** Mellokit (`C:\Full Stack Development Files\mellokit`)
 - **Stack:** Next.js 15 (App Router, SSG), React 19, TypeScript (strict), **SCSS** (`sass` + SCSS Modules — **zero Tailwind CSS**)
-- **Design Language:** Vercel / Linear inspired, **Light Mode First** (`#FFFFFF` / `#FAFAFA`, `1px` `#E4E4E7` hairline borders, subtle elevation, secondary Dark Mode toggle)
+- **Design Language:** Warm Campus Study-Desk aesthetic (**Light Mode First** with warm ivory dot-grid notebook canvas `#FBF9F5`, crisp study cards, Campus Indigo `#4F46E5` CTAs, highlighter yellow accents, pastel category badges, `Bricolage Grotesque` + `Plus Jakarta Sans` + `Caveat` handwriting accents, plus Late-Night Study Dark Mode)
 - **Total Tools:** **548 unique tools** across **13 categories** powered by **14 lazy-loaded client-side engines**
 - **Static Pages Built:** **574 static routes** (`/` + 13 categories + 548 tools + Favorites, Recent, Settings, Privacy, Sitemap, Robots, Manifest, OG Image)
 

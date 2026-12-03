@@ -70,14 +70,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   text-align: left;
   transition: background 90ms ease;
 
   &:hover,
   &[data-active="true"] {
-    background: var(--bg-hover);
+    background: var(--accent-brand-soft);
   }
 }
 
