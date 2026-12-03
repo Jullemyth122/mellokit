@@ -273,7 +273,55 @@ export function MediaEngine({ tool }: { tool: ToolDefinition }) {
     );
   }
 
-  // 6. Audio Studio (Waveform, Trim, Gain, Fade, Reverse, Mono → WAV Export)
+  // 6. Audio Joiner (Merge multiple audio files into 1 WAV)
+  if (tool.mode === "audio-joiner") {
+    const [clips, setClips] = useState<File[]>([]);
+    const joinAndExport = async () => {
+      if (!clips.length) return;
+      const ctx = new AudioContext();
+      const decoded = await Promise.all(clips.map(async (f) => ctx.decodeAudioData(await f.arrayBuffer())));
+      const sr = decoded[0].sampleRate;
+      const totalLen = decoded.reduce((s, b) => s + b.length, 0);
+      const out = ctx.createBuffer(1, totalLen, sr);
+      const ch = out.getChannelData(0);
+      let offset = 0;
+      for (const b of decoded) {
+        ch.set(b.getChannelData(0), offset);
+        offset += b.length;
+      }
+      void ctx.close();
+      const wav = encodeWav(out);
+      await addTrayFile(wav, "mellokit-joined-audio.wav", tool.slug);
+      downloadBlob(wav, "mellokit-joined-audio.wav");
+      notify(`Merged ${clips.length} audio clips locally`);
+    };
+    return (
+      <div className={styles.pane}>
+        <label className={styles.dropBox} style={{ maxWidth: "100%", cursor: "pointer", padding: 28 }}>
+          <Upload size={24} style={{ color: "var(--accent-brand)" }} />
+          <div className={styles.dropBoxTitle}>Select 2+ audio clips (MP3 / WAV / M4A) to join</div>
+          <input type="file" accept="audio/*" multiple className="sr-only" onChange={(e) => e.target.files && setClips((p) => [...p, ...Array.from(e.target.files!)])} />
+        </label>
+        {clips.length > 0 && (
+          <>
+            <div className={styles.fieldStack}>
+              {clips.map((c, i) => (
+                <div key={i} className={styles.listCard}>
+                  <span>{i + 1}. <strong>{c.name}</strong></span>
+                  <button type="button" className="mk-btn mk-btn--ghost mk-btn--sm" onClick={() => setClips((p) => p.filter((_, idx) => idx !== i))}>Remove</button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="mk-btn mk-btn--primary" style={{ alignSelf: "flex-start" }} onClick={joinAndExport}>
+              <Download size={14} /> Join &amp; Export WAV
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // 7. Audio Studio (Waveform, Trim, Gain, Fade, Reverse, Mono → WAV Export)
   const [audioBuf, setAudioBuf] = useState<AudioBuffer | null>(null);
   const [audioName, setAudioName] = useState("");
   const [startPct, setStartPct] = useState(0);

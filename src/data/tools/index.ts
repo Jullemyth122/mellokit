@@ -122,16 +122,20 @@ export function suggestToolsForFile(file: {
 
   if (mime === "application/pdf" || ext === "pdf") {
     slugs = [
+      "pdf-editor",
       "pdf-studio",
+      "pdf-annotate",
       "compress-pdf",
       "merge-pdf",
-      "split-pdf",
+      "pdf-to-png",
+      "pdf-to-text",
       "pdf-2up-handout",
-      "add-pdf-page-numbers",
-      "watermark-pdf",
       "sign-pdf-stamp",
-      "strip-pdf-metadata",
     ];
+  } else if (ext === "docx") {
+    slugs = ["docx-editor", "docx-to-pdf", "docx-to-markdown", "docx-to-html", "file-inspector"];
+  } else if (ext === "pptx") {
+    slugs = ["pptx-to-pdf", "file-inspector", "zip-extractor"];
   } else if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "svg", "gif", "bmp"].includes(ext)) {
     slugs = [
       "image-compressor",

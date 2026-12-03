@@ -21,6 +21,7 @@ const DataEngine = dynamic(() => import("./DataEngine").then((m) => m.DataEngine
 const UtilityEngine = dynamic(() => import("./UtilityEngine").then((m) => m.UtilityEngine), { loading: LoadingPane });
 const ImageEngine = dynamic(() => import("./ImageEngine").then((m) => m.ImageEngine), { loading: LoadingPane });
 const PdfEngine = dynamic(() => import("./PdfEngine").then((m) => m.PdfEngine), { loading: LoadingPane });
+const OfficeEngine = dynamic(() => import("./OfficeEngine").then((m) => m.OfficeEngine), { loading: LoadingPane });
 const DocEngine = dynamic(() => import("./DocEngine").then((m) => m.DocEngine), { loading: LoadingPane });
 const FilesEngine = dynamic(() => import("./FilesEngine").then((m) => m.FilesEngine), { loading: LoadingPane });
 const MediaEngine = dynamic(() => import("./MediaEngine").then((m) => m.MediaEngine), { loading: LoadingPane });
@@ -49,6 +50,8 @@ export function ToolEngineRouter({ tool }: { tool: ToolDefinition }) {
       return <ImageEngine tool={tool} />;
     case "pdf":
       return <PdfEngine tool={tool} />;
+    case "office":
+      return <OfficeEngine tool={tool} />;
     case "doc":
       return <DocEngine tool={tool} />;
     case "files":

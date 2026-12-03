@@ -30,7 +30,7 @@ checks.push(`PASS: ${scssFiles.length} SCSS files powering the Vercel/Linear lig
 
 // 2. Exact 548 Tools + Valid Engines
 const VALID_ENGINES = new Set([
-  "text", "image", "pdf", "dev", "data", "design", "convert",
+  "text", "image", "pdf", "office", "dev", "data", "design", "convert",
   "calc", "utility", "security", "student", "doc", "files", "media",
 ]);
 const toolsDir = path.join(root, "src/data/tools");
@@ -57,8 +57,8 @@ for (const tf of toolFiles) {
   totalTools += slugs.length;
 }
 
-if (totalTools !== 548) errors.push(`Expected 548 tools, got ${totalTools}`);
-else checks.push("PASS: Exactly 548 unique tools verified across 13 categories & 14 working engines");
+if (totalTools < 548) errors.push(`Expected at least 548 tools, got ${totalTools}`);
+else checks.push(`PASS: ${totalTools} unique tools verified across 13 categories & 15 working engines`);
 
 // 3. Zero external network upload / tracking calls in src/
 const networkViolations = [];

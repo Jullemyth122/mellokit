@@ -11,15 +11,16 @@ import styles from "@/components/pages/Pages.module.scss";
 export const metadata = buildHomeMetadata();
 
 const STUDENT_SHORTCUTS = [
+  { label: "Visual PDF Editor", slug: "pdf-editor", color: "#e11d48" },
+  { label: "DOCX Word Editor", slug: "docx-editor", color: "#2563eb" },
+  { label: "DOCX to PDF", slug: "docx-to-pdf", color: "#0284c7" },
+  { label: "PDF to PNG", slug: "pdf-to-png", color: "#ea580c" },
   { label: "Calculate my GPA", slug: "gpa-calculator", color: "#4f46e5" },
-  { label: "What do I need on the final?", slug: "final-grade-calculator", color: "#7c3aed" },
+  { label: "Final Exam Grade", slug: "final-grade-calculator", color: "#7c3aed" },
   { label: "APA 7 Citation", slug: "apa-citation-generator", color: "#059669" },
-  { label: "Merge lecture PDFs", slug: "merge-pdf", color: "#e11d48" },
-  { label: "2-Up Slide Handout", slug: "pdf-2up-handout", color: "#ea580c" },
-  { label: "Pomodoro + Brown Noise", slug: "pomodoro-study-timer", color: "#0284c7" },
-  { label: "LaTeX Math Editor", slug: "latex-equation-editor", color: "#db2777" },
+  { label: "Merge PDFs", slug: "merge-pdf", color: "#be123c" },
+  { label: "Pomodoro + Brown Noise", slug: "pomodoro-study-timer", color: "#d97706" },
   { label: "ATS Resume PDF", slug: "ats-resume-builder", color: "#15803d" },
-  { label: "Compress Image", slug: "image-compressor", color: "#2563eb" },
 ];
 
 export default function HomePage() {

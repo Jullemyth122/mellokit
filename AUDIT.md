@@ -4,8 +4,8 @@
 - **Project:** Mellokit (`C:\Full Stack Development Files\mellokit`)
 - **Stack:** Next.js 15 (App Router, SSG), React 19, TypeScript (strict), **SCSS** (`sass` + SCSS Modules — **zero Tailwind CSS**)
 - **Design Language:** Warm Campus Study-Desk aesthetic (**Light Mode First** with warm ivory dot-grid notebook canvas `#FBF9F5`, crisp study cards, Campus Indigo `#4F46E5` CTAs, highlighter yellow accents, pastel category badges, `Bricolage Grotesque` + `Plus Jakarta Sans` + `Caveat` handwriting accents, plus Late-Night Study Dark Mode)
-- **Total Tools:** **548 unique tools** across **13 categories** powered by **14 lazy-loaded client-side engines**
-- **Static Pages Built:** **574 static routes** (`/` + 13 categories + 548 tools + Favorites, Recent, Settings, Privacy, Sitemap, Robots, Manifest, OG Image)
+- **Total Tools:** **572 unique tools** across **13 categories** powered by **15 lazy-loaded client-side engines** (including full Visual PDF Editor via `pdfjs-dist` + `pdf-lib` and real DOCX Word Editor via `mammoth` + `docx`)
+- **Static Pages Built:** **598 static routes** (`/` + 13 categories + 572 tools + Favorites, Recent, Settings, Privacy, Sitemap, Robots, Manifest, OG Image)
 
 ---
 

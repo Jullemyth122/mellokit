@@ -10,6 +10,8 @@ import styles from "./UniversalDropzone.module.scss";
 
 const SUPPORTED_TAGS: { label: string; cat: string }[] = [
   { label: "PDF", cat: "pdf" },
+  { label: "DOCX", cat: "student" },
+  { label: "PPTX", cat: "utilities" },
   { label: "PNG / JPG", cat: "images" },
   { label: "WEBP / SVG", cat: "design" },
   { label: "CSV", cat: "data" },
@@ -17,7 +19,6 @@ const SUPPORTED_TAGS: { label: string; cat: string }[] = [
   { label: "ZIP", cat: "files" },
   { label: "MP3 / WAV", cat: "media" },
   { label: "MP4", cat: "social" },
-  { label: "TXT / MD", cat: "text" },
 ];
 
 export function UniversalDropzone() {

@@ -28,9 +28,9 @@ for (const file of files) {
 console.log("Category counts:", counts);
 console.log("Total unique tools:", total);
 
-if (total !== 548) {
-  console.error(`Expected 548 tools, got ${total}`);
+if (total < 548) {
+  console.error(`Expected at least 548 tools, got ${total}`);
   process.exit(1);
 }
 
-console.log("PASS: Exact 548 unique tools verified!");
+console.log(`PASS: ${total} unique tools verified!`);

@@ -17,6 +17,7 @@ export type EngineId =
   | "text"
   | "image"
   | "pdf"
+  | "office"
   | "dev"
   | "data"
   | "design"
