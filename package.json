@@ -1,0 +1,37 @@
+{
+  "name": "mellokit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mellokit — 548 free, private, local-only browser tools for students, developers, designers, and everyday work. No sign-up, no upload.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "audit:tools": "node scripts/audit-tools.mjs",
+    "audit": "node scripts/full-audit.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.21",
+    "lucide-react": "^0.511.0",
+    "next": "^15.3.3",
+    "papaparse": "^5.5.2",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/katex": "^0.16.7",
+    "@types/node": "^22.15.0",
+    "@types/papaparse": "^5.3.16",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "sass": "^1.89.0",
+    "typescript": "^5.8.3"
+  }
+}

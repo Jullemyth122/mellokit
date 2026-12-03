@@ -1,0 +1,414 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import JSZip from "jszip";
+import { Copy, Download, Upload } from "lucide-react";
+import type { ToolDefinition } from "@/types/tool";
+import { useMellokit } from "@/context/MellokitContext";
+import { downloadBlob, formatBytes } from "@/lib/storage";
+import styles from "./EngineWorkspace.module.scss";
+
+function loadImage(file: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(url);
+      reject(e);
+    };
+    img.src = url;
+  });
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Canvas export failed"))),
+      mime,
+      quality
+    );
+  });
+}
+
+export function ImageEngine({ tool }: { tool: ToolDefinition }) {
+  const { notify, addTrayFile, consumePendingFile, setStatusText } = useMellokit();
+  const [files, setFiles] = useState<File[]>([]);
+  const [imgEl, setImgEl] = useState<HTMLImageElement | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  // Controls
+  const [format, setFormat] = useState<string>((tool.config?.targetFormat as string) || (tool.config?.format as string) || "image/webp");
+  const [quality, setQuality] = useState<number>(Number(tool.config?.quality ?? 0.85));
+  const [width, setWidth] = useState<number>(Number(tool.config?.width ?? 0));
+  const [height, setHeight] = useState<number>(Number(tool.config?.height ?? 0));
+  const [lockRatio, setLockRatio] = useState(true);
+  const [brightness, setBrightness] = useState(Number(tool.config?.brightness ?? 100));
+  const [contrast, setContrast] = useState(Number(tool.config?.contrast ?? 100));
+  const [saturate, setSaturate] = useState(Number(tool.config?.saturate ?? 100));
+  const [grayscale, setGrayscale] = useState(Number(tool.config?.grayscale ?? 0));
+  const [sepia, setSepia] = useState(Number(tool.config?.sepia ?? 0));
+  const [invert, setInvert] = useState(Number(tool.config?.invert ?? 0));
+  const [blur, setBlur] = useState(Number(tool.config?.blur ?? 0));
+  const [hue, setHue] = useState(Number(tool.config?.hue ?? 0));
+  const [rotate, setRotate] = useState(0);
+  const [flipH, setFlipH] = useState(Boolean(tool.config?.flipH));
+  const [flipV, setFlipV] = useState(Boolean(tool.config?.flipV));
+  const [watermark, setWatermark] = useState("MELLOKIT");
+  const [memeTop, setMemeTop] = useState("WHEN YOUR FILES");
+  const [memeBottom, setMemeBottom] = useState("NEVER LEAVE THE BROWSER");
+  const [padding, setPadding] = useState(tool.mode === "screenshot-studio" ? 48 : Number(tool.config?.borderWidth ?? 24));
+  const [radius, setRadius] = useState(tool.mode === "rounded" || tool.mode === "screenshot-studio" ? 20 : 0);
+  const [bgColor, setBgColor] = useState((tool.config?.bg as string) || "#18181b");
+  const [pixelSize, setPixelSize] = useState(12);
+  const [outSize, setOutSize] = useState<number | null>(null);
+  const [palette, setPalette] = useState<string[]>([]);
+  const [b64Text, setB64Text] = useState("");
+  const [splitRows, setSplitRows] = useState(Number(tool.config?.rows ?? 3));
+  const [splitCols, setSplitCols] = useState(Number(tool.config?.cols ?? 3));
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const loadFiles = async (list: FileList | File[]) => {
+    const arr = Array.from(list).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|svg|gif|bmp)$/i.test(f.name));
+    if (!arr.length) {
+      notify("Please select an image file");
+      return;
+    }
+    setFiles(arr);
+    const img = await loadImage(arr[0]);
+    setImgEl(img);
+    if (!tool.config?.width) setWidth(img.naturalWidth);
+    if (!tool.config?.height) setHeight(img.naturalHeight);
+    setStatusText(`Loaded ${arr[0].name} (${img.naturalWidth}×${img.naturalHeight})`);
+
+    if (tool.mode === "to-base64") {
+      const reader = new FileReader();
+      reader.onload = () => setB64Text(String(reader.result || ""));
+      reader.readAsDataURL(arr[0]);
+    }
+    if (tool.mode === "palette") {
+      const c = document.createElement("canvas");
+      c.width = 48; c.height = 48;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, 48, 48);
+      const data = ctx.getImageData(0, 0, 48, 48).data;
+      const buckets = new Map<string, number>();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        const r = Math.round(data[i] / 24) * 24;
+        const g = Math.round(data[i + 1] / 24) * 24;
+        const b = Math.round(data[i + 2] / 24) * 24;
+        const hex = `#${[r, g, b].map((v) => Math.min(255, v).toString(16).padStart(2, "0")).join("")}`;
+        buckets.set(hex, (buckets.get(hex) || 0) + 1);
+      }
+      setPalette([...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map((e) => e[0]));
+    }
+  };
+
+  useEffect(() => {
+    const f = consumePendingFile();
+    if (f) void loadFiles([f]);
+  }, [consumePendingFile]);
+
+  // Render preview onto canvas
+  useEffect(() => {
+    if (!imgEl || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d")!;
+    const targetW = Math.max(1, width || imgEl.naturalWidth);
+    const targetH = Math.max(1, height || imgEl.naturalHeight);
+
+    const isRotated = rotate % 180 !== 0;
+    const pad = tool.mode === "screenshot-studio" || tool.mode === "border" ? padding : 0;
+    canvas.width = (isRotated ? targetH : targetW) + pad * 2;
+    canvas.height = (isRotated ? targetW : targetH) + pad * 2;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (tool.mode === "screenshot-studio") {
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, "#1e3a8a");
+      grad.addColorStop(0.5, "#4f46e5");
+      grad.addColorStop(1, "#ec4899");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (tool.mode === "border" || format === "image/jpeg") {
+      ctx.fillStyle = bgColor || "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    ctx.save();
+    if (tool.mode === "circle-crop") {
+      const d = Math.min(canvas.width, canvas.height);
+      canvas.width = d; canvas.height = d;
+      ctx.beginPath();
+      ctx.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2);
+      ctx.clip();
+    } else if (radius > 0) {
+      const x = pad, y = pad, w = canvas.width - pad * 2, h = canvas.height - pad * 2;
+      const r = Math.min(radius, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.clip();
+    }
+
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotate * Math.PI) / 180);
+    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) grayscale(${grayscale}%) sepia(${sepia}%) invert(${invert}%) blur(${blur}px) hue-rotate(${hue}deg)`;
+
+    if (tool.mode === "pixelate") {
+      ctx.imageSmoothingEnabled = false;
+      const small = document.createElement("canvas");
+      small.width = Math.max(1, Math.round(targetW / pixelSize));
+      small.height = Math.max(1, Math.round(targetH / pixelSize));
+      small.getContext("2d")!.drawImage(imgEl, 0, 0, small.width, small.height);
+      ctx.drawImage(small, -targetW / 2, -targetH / 2, targetW, targetH);
+    } else {
+      if (tool.mode === "pixel-upscale") ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(imgEl, -targetW / 2, -targetH / 2, targetW, targetH);
+    }
+    ctx.restore();
+
+    if (tool.mode === "watermark" && watermark) {
+      ctx.save();
+      ctx.font = `700 ${Math.max(20, Math.round(canvas.width * 0.055))}px sans-serif`;
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.textAlign = "center";
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-Math.PI / 6);
+      ctx.fillText(watermark, 0, 0);
+      ctx.restore();
+    }
+
+    if (tool.mode === "meme") {
+      ctx.save();
+      const fs = Math.max(22, Math.round(canvas.width * 0.07));
+      ctx.font = `900 ${fs}px Impact, sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = Math.max(3, fs * 0.12);
+      ctx.textAlign = "center";
+      ctx.strokeText(memeTop.toUpperCase(), canvas.width / 2, fs + 14);
+      ctx.fillText(memeTop.toUpperCase(), canvas.width / 2, fs + 14);
+      ctx.strokeText(memeBottom.toUpperCase(), canvas.width / 2, canvas.height - 20);
+      ctx.fillText(memeBottom.toUpperCase(), canvas.width / 2, canvas.height - 20);
+      ctx.restore();
+    }
+
+    if (tool.mode === "redact") {
+      ctx.fillStyle = "#0a0a0a";
+      ctx.fillRect(canvas.width * 0.15, canvas.height * 0.42, canvas.width * 0.7, canvas.height * 0.14);
+    }
+
+    void canvasToBlob(canvas, format, quality).then((b) => setOutSize(b.size)).catch(() => {});
+  }, [imgEl, width, height, brightness, contrast, saturate, grayscale, sepia, invert, blur, hue, rotate, flipH, flipV, format, quality, padding, radius, bgColor, watermark, memeTop, memeBottom, pixelSize, tool.mode]);
+
+  // Base64 -> Image mode (no file drop needed)
+  if (tool.mode === "from-base64") {
+    return (
+      <div className={styles.pane}>
+        <label className="mk-label">Paste Base64 or data:image/... URI</label>
+        <textarea className={`${styles.editorArea} ${styles["editorArea--mono"]}`} style={{ minHeight: 120 }} value={b64Text} onChange={(e) => setB64Text(e.target.value)} placeholder="data:image/png;base64,iVBORw0KGgo..." />
+        {b64Text.trim() && (
+          <div className={styles.previewStage}>
+            <img src={b64Text.startsWith("data:") ? b64Text : `data:image/png;base64,${b64Text}`} alt="Decoded preview" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const exportSingle = async () => {
+    if (!canvasRef.current) return;
+    const ext = format.split("/")[1] === "jpeg" ? "jpg" : format.split("/")[1] || "png";
+    const blob = await canvasToBlob(canvasRef.current, format, quality);
+    const name = `${(files[0]?.name || "mellokit").replace(/\.[^.]+$/, "")}-${tool.slug}.${ext}`;
+    await addTrayFile(blob, name, tool.slug);
+    downloadBlob(blob, name);
+    notify(`Saved ${name} (${formatBytes(blob.size)})`);
+  };
+
+  const exportSpecialZip = async () => {
+    if (!imgEl) return;
+    const zip = new JSZip();
+    if (tool.mode === "favicon-pack") {
+      for (const sz of [16, 32, 48, 180, 192, 512]) {
+        const c = document.createElement("canvas");
+        c.width = sz; c.height = sz;
+        c.getContext("2d")!.drawImage(imgEl, 0, 0, sz, sz);
+        zip.file(`icon-${sz}x${sz}.png`, await canvasToBlob(c, "image/png", 1));
+      }
+    } else if (tool.mode === "split") {
+      const tileW = Math.floor(imgEl.naturalWidth / splitCols);
+      const tileH = Math.floor(imgEl.naturalHeight / splitRows);
+      for (let r = 0; r < splitRows; r++) {
+        for (let c = 0; c < splitCols; c++) {
+          const cv = document.createElement("canvas");
+          cv.width = tileW; cv.height = tileH;
+          cv.getContext("2d")!.drawImage(imgEl, c * tileW, r * tileH, tileW, tileH, 0, 0, tileW, tileH);
+          zip.file(`tile-r${r + 1}-c${c + 1}.png`, await canvasToBlob(cv, "image/png", 1));
+        }
+      }
+    } else {
+      // Batch compress/resize/convert
+      const ext = format.split("/")[1] === "jpeg" ? "jpg" : format.split("/")[1] || "webp";
+      for (const f of files) {
+        const im = await loadImage(f);
+        const cv = document.createElement("canvas");
+        cv.width = width || im.naturalWidth;
+        cv.height = height || im.naturalHeight;
+        cv.getContext("2d")!.drawImage(im, 0, 0, cv.width, cv.height);
+        zip.file(`${f.name.replace(/\.[^.]+$/, "")}.${ext}`, await canvasToBlob(cv, format, quality));
+      }
+    }
+    const zipBlob = await zip.generateAsync({ type: "blob" });
+    await addTrayFile(zipBlob, `${tool.slug}.zip`, tool.slug);
+    downloadBlob(zipBlob, `${tool.slug}.zip`);
+    notify("Downloaded ZIP archive locally");
+  };
+
+  if (!imgEl) {
+    return (
+      <div className={styles.dropCenter}>
+        <label
+          className={styles.dropBox}
+          data-dragging={dragging}
+          style={{ cursor: "pointer" }}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); void loadFiles(e.dataTransfer.files); }}
+        >
+          <Upload size={26} />
+          <div className={styles.dropBoxTitle}>Drop {tool.mode === "batch" || tool.mode === "join" ? "images" : "an image"} here</div>
+          <div className={styles.dropBoxSub}>PNG, JPG, WebP, SVG, or GIF. Processed 100% locally via HTML5 Canvas.</div>
+          <span className="mk-btn mk-btn--primary">Choose Image{tool.mode === "batch" ? "s" : ""}</span>
+          <input type="file" accept="image/*" multiple={tool.mode === "batch" || tool.mode === "join"} className="sr-only" onChange={(e) => e.target.files && void loadFiles(e.target.files)} />
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.splitLayout}>
+      <div className={styles.pane}>
+        <div className={styles.previewStage}>
+          <canvas ref={canvasRef} />
+        </div>
+
+        {tool.mode === "to-base64" && b64Text && (
+          <div className={styles.panelCard}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span className="mk-section-title">Base64 Data URI</span>
+              <button type="button" className="mk-btn mk-btn--primary mk-btn--sm" onClick={async () => { await navigator.clipboard.writeText(b64Text); notify("Copied Base64"); }}>
+                <Copy size={12} /> Copy
+              </button>
+            </div>
+            <pre className="mk-code-block" style={{ maxHeight: 160 }}>{b64Text.slice(0, 600)}...</pre>
+          </div>
+        )}
+
+        {tool.mode === "palette" && palette.length > 0 && (
+          <div className={styles.swatchGrid}>
+            {palette.map((hex) => (
+              <button key={hex} type="button" className={styles.swatch} onClick={async () => { await navigator.clipboard.writeText(hex); notify(`Copied ${hex}`); }}>
+                <div className={styles.swatch__color} style={{ background: hex }} />
+                <div className={styles.swatch__meta}>{hex}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <aside className={styles.inspector}>
+        <div className="mk-stat-grid">
+          <div className="mk-stat-box"><div className="mk-stat-box__label">Original</div><div className="mk-stat-box__value" style={{ fontSize: 14 }}>{formatBytes(files[0].size)}</div></div>
+          <div className="mk-stat-box"><div className="mk-stat-box__label">Output Est.</div><div className="mk-stat-box__value" style={{ fontSize: 14 }}>{outSize ? formatBytes(outSize) : "—"}</div></div>
+        </div>
+
+        <div className={styles.fieldRow}>
+          <div>
+            <label className="mk-label">Width (px)</label>
+            <input type="number" className="mk-input" value={width} onChange={(e) => { const w = Number(e.target.value) || 1; setWidth(w); if (lockRatio && imgEl) setHeight(Math.round((w * imgEl.naturalHeight) / imgEl.naturalWidth)); }} />
+          </div>
+          <div>
+            <label className="mk-label">Height (px)</label>
+            <input type="number" className="mk-input" value={height} onChange={(e) => setHeight(Number(e.target.value) || 1)} />
+          </div>
+        </div>
+
+        <label style={{ display: "inline-flex", gap: 6, fontSize: 12 }}>
+          <input type="checkbox" checked={lockRatio} onChange={(e) => setLockRatio(e.target.checked)} /> Lock aspect ratio
+        </label>
+
+        <div>
+          <label className="mk-label">Output Format</label>
+          <select className="mk-select" value={format} onChange={(e) => setFormat(e.target.value)}>
+            <option value="image/webp">WebP (Smallest)</option>
+            <option value="image/jpeg">JPG / JPEG</option>
+            <option value="image/png">PNG (Lossless)</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="mk-label">Quality: {Math.round(quality * 100)}%</label>
+          <input type="range" className="mk-range" min={0.1} max={1} step={0.02} value={quality} onChange={(e) => setQuality(Number(e.target.value))} />
+        </div>
+
+        {tool.mode === "watermark" && (
+          <div><label className="mk-label">Watermark Text</label><input className="mk-input" value={watermark} onChange={(e) => setWatermark(e.target.value)} /></div>
+        )}
+        {tool.mode === "meme" && (
+          <>
+            <div><label className="mk-label">Top Caption</label><input className="mk-input" value={memeTop} onChange={(e) => setMemeTop(e.target.value)} /></div>
+            <div><label className="mk-label">Bottom Caption</label><input className="mk-input" value={memeBottom} onChange={(e) => setMemeBottom(e.target.value)} /></div>
+          </>
+        )}
+        {tool.mode === "pixelate" && (
+          <div><label className="mk-label">Block Size: {pixelSize}px</label><input type="range" className="mk-range" min={4} max={40} value={pixelSize} onChange={(e) => setPixelSize(Number(e.target.value))} /></div>
+        )}
+        {tool.mode === "split" && (
+          <div className={styles.fieldRow}>
+            <div><label className="mk-label">Rows</label><input type="number" className="mk-input" min={1} max={6} value={splitRows} onChange={(e) => setSplitRows(Number(e.target.value) || 1)} /></div>
+            <div><label className="mk-label">Columns</label><input type="number" className="mk-input" min={1} max={6} value={splitCols} onChange={(e) => setSplitCols(Number(e.target.value) || 1)} /></div>
+          </div>
+        )}
+        {(tool.mode === "screenshot-studio" || tool.mode === "border" || tool.mode === "rounded") && (
+          <>
+            <div><label className="mk-label">Padding / Border: {padding}px</label><input type="range" className="mk-range" min={0} max={120} value={padding} onChange={(e) => setPadding(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Corner Radius: {radius}px</label><input type="range" className="mk-range" min={0} max={80} value={radius} onChange={(e) => setRadius(Number(e.target.value))} /></div>
+          </>
+        )}
+        {tool.mode === "editor" && (
+          <>
+            <div><label className="mk-label">Brightness ({brightness}%)</label><input type="range" className="mk-range" min={30} max={200} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Contrast ({contrast}%)</label><input type="range" className="mk-range" min={30} max={200} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} /></div>
+            <div><label className="mk-label">Grayscale ({grayscale}%)</label><input type="range" className="mk-range" min={0} max={100} value={grayscale} onChange={(e) => setGrayscale(Number(e.target.value))} /></div>
+            <div className={styles.toolbarGroup}>
+              <button type="button" className="mk-btn mk-btn--sm" onClick={() => setRotate((r) => (r + 90) % 360)}>Rotate 90°</button>
+              <button type="button" className="mk-btn mk-btn--sm" onClick={() => setFlipH((f) => !f)}>Flip H</button>
+              <button type="button" className="mk-btn mk-btn--sm" onClick={() => setFlipV((f) => !f)}>Flip V</button>
+            </div>
+          </>
+        )}
+
+        <div className={styles.divider} />
+        {["favicon-pack", "split", "batch"].includes(tool.mode) ? (
+          <button type="button" className="mk-btn mk-btn--primary" onClick={exportSpecialZip}>
+            <Download size={14} /> Download ZIP Pack
+          </button>
+        ) : (
+          <button type="button" className="mk-btn mk-btn--primary" onClick={exportSingle}>
+            <Download size={14} /> Download Image
+          </button>
+        )}
+        <button type="button" className="mk-btn mk-btn--ghost mk-btn--sm" onClick={() => { setImgEl(null); setFiles([]); }}>
+          Choose Different File
+        </button>
+      </aside>
+    </div>
+  );
+}
