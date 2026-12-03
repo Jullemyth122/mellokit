@@ -3,8 +3,8 @@ import type { ToolDefinition } from "@/types/tool";
 export const PDF_TOOLS: ToolDefinition[] = [
   {
     slug: "pdf-editor",
-    name: "PDF Editor (Visual Annotate, Text, Draw & Sign)",
-    shortDesc: "Visually view PDF pages, add text, highlight, draw, redact, reorder & save locally",
+    name: "PDF Editor",
+    shortDesc: "Visually view PDF pages, add text, whiteout, highlight, draw, redact, sign & save locally",
     category: "pdf",
     engine: "pdf",
     mode: "visual-editor",
@@ -15,7 +15,7 @@ export const PDF_TOOLS: ToolDefinition[] = [
   },
   {
     slug: "docx-editor",
-    name: "DOCX Word Document Editor",
+    name: "DOCX Editor",
     shortDesc: "Open, edit, format & create Microsoft Word (.docx) documents and export DOCX or PDF locally",
     category: "pdf",
     engine: "office",
@@ -341,7 +341,7 @@ export const PDF_TOOLS: ToolDefinition[] = [
     shortDesc: "Rearrange PDF pages in any custom order",
     category: "pdf",
     engine: "pdf",
-    mode: "studio",
+    mode: "visual-editor",
     acceptsFiles: ["application/pdf"],
     keywords: ["rearrange", "sort pages", "organize"],
   },
@@ -694,7 +694,7 @@ export const PDF_TOOLS: ToolDefinition[] = [
     shortDesc: "Merge receipt photos & PDFs into one reimbursement packet",
     category: "pdf",
     engine: "pdf",
-    mode: "studio",
+    mode: "visual-editor",
     acceptsFiles: ["application/pdf", "image/*"],
     keywords: ["expense packet", "receipts", "reimbursement"],
   },

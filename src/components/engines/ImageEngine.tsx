@@ -69,6 +69,11 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
   const [b64Text, setB64Text] = useState("");
   const [splitRows, setSplitRows] = useState(Number(tool.config?.rows ?? 3));
   const [splitCols, setSplitCols] = useState(Number(tool.config?.cols ?? 3));
+  const [cropAspect, setCropAspect] = useState<"free" | "1:1" | "16:9" | "4:3" | "9:16">("1:1");
+  const [joinDir, setJoinDir] = useState<"horizontal" | "vertical">("horizontal");
+  const [allImgs, setAllImgs] = useState<HTMLImageElement[]>([]);
+  const [redactBoxes, setRedactBoxes] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
+  const [redactDrag, setRedactDrag] = useState<{ sx: number; sy: number; cx: number; cy: number } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -79,11 +84,14 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
       return;
     }
     setFiles(arr);
-    const img = await loadImage(arr[0]);
+    const loadedImgs = await Promise.all(arr.map((f) => loadImage(f)));
+    setAllImgs(loadedImgs);
+    const img = loadedImgs[0];
     setImgEl(img);
+    setRedactBoxes([]);
     if (!tool.config?.width) setWidth(img.naturalWidth);
     if (!tool.config?.height) setHeight(img.naturalHeight);
-    setStatusText(`Loaded ${arr[0].name} (${img.naturalWidth}×${img.naturalHeight})`);
+    setStatusText(`Loaded ${arr[0].name} (${img.naturalWidth}×${img.naturalHeight})${arr.length > 1 ? ` + ${arr.length - 1} more` : ""}`);
 
     if (tool.mode === "to-base64") {
       const reader = new FileReader();
@@ -119,6 +127,57 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
     if (!imgEl || !canvasRef.current) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d")!;
+
+    // Dedicated Join / Stitch multi-image renderer
+    if (tool.mode === "join" && allImgs.length > 1) {
+      if (joinDir === "horizontal") {
+        const maxH = Math.max(...allImgs.map((im) => im.naturalHeight));
+        const totalW = allImgs.reduce((sum, im) => sum + Math.round((im.naturalWidth * maxH) / im.naturalHeight), 0);
+        canvas.width = totalW;
+        canvas.height = maxH;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let x = 0;
+        for (const im of allImgs) {
+          const w = Math.round((im.naturalWidth * maxH) / im.naturalHeight);
+          ctx.drawImage(im, x, 0, w, maxH);
+          x += w;
+        }
+      } else {
+        const maxW = Math.max(...allImgs.map((im) => im.naturalWidth));
+        const totalH = allImgs.reduce((sum, im) => sum + Math.round((im.naturalHeight * maxW) / im.naturalWidth), 0);
+        canvas.width = maxW;
+        canvas.height = totalH;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let y = 0;
+        for (const im of allImgs) {
+          const h = Math.round((im.naturalHeight * maxW) / im.naturalWidth);
+          ctx.drawImage(im, 0, y, maxW, h);
+          y += h;
+        }
+      }
+      void canvasToBlob(canvas, format, quality).then((b) => setOutSize(b.size)).catch(() => {});
+      return;
+    }
+
+    // Dedicated Aspect-Ratio Center Crop renderer
+    if (tool.mode === "crop" && cropAspect !== "free") {
+      const [rw, rh] = cropAspect.split(":").map(Number);
+      const targetRatio = rw / rh;
+      const srcRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+      let sw = imgEl.naturalWidth;
+      let sh = imgEl.naturalHeight;
+      if (srcRatio > targetRatio) sw = Math.round(sh * targetRatio);
+      else sh = Math.round(sw / targetRatio);
+      const sx = Math.round((imgEl.naturalWidth - sw) / 2);
+      const sy = Math.round((imgEl.naturalHeight - sh) / 2);
+      canvas.width = sw;
+      canvas.height = sh;
+      ctx.clearRect(0, 0, sw, sh);
+      ctx.drawImage(imgEl, sx, sy, sw, sh, 0, 0, sw, sh);
+      void canvasToBlob(canvas, format, quality).then((b) => setOutSize(b.size)).catch(() => {});
+      return;
+    }
+
     const targetW = Math.max(1, width || imgEl.naturalWidth);
     const targetH = Math.max(1, height || imgEl.naturalHeight);
 
@@ -201,11 +260,24 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
 
     if (tool.mode === "redact") {
       ctx.fillStyle = "#0a0a0a";
-      ctx.fillRect(canvas.width * 0.15, canvas.height * 0.42, canvas.width * 0.7, canvas.height * 0.14);
+      for (const box of redactBoxes) {
+        ctx.fillRect(box.x * canvas.width, box.y * canvas.height, box.w * canvas.width, box.h * canvas.height);
+      }
+      if (redactDrag) {
+        const rx = Math.min(redactDrag.sx, redactDrag.cx) * canvas.width;
+        const ry = Math.min(redactDrag.sy, redactDrag.cy) * canvas.height;
+        const rw = Math.abs(redactDrag.cx - redactDrag.sx) * canvas.width;
+        const rh = Math.abs(redactDrag.cy - redactDrag.sy) * canvas.height;
+        ctx.fillStyle = "rgba(10, 10, 10, 0.85)";
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
     }
 
     void canvasToBlob(canvas, format, quality).then((b) => setOutSize(b.size)).catch(() => {});
-  }, [imgEl, width, height, brightness, contrast, saturate, grayscale, sepia, invert, blur, hue, rotate, flipH, flipV, format, quality, padding, radius, bgColor, watermark, memeTop, memeBottom, pixelSize, tool.mode]);
+  }, [imgEl, allImgs, joinDir, cropAspect, redactBoxes, redactDrag, width, height, brightness, contrast, saturate, grayscale, sepia, invert, blur, hue, rotate, flipH, flipV, format, quality, padding, radius, bgColor, watermark, memeTop, memeBottom, pixelSize, tool.mode]);
 
   // Base64 -> Image mode (no file drop needed)
   if (tool.mode === "from-base64") {
@@ -292,12 +364,67 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
     );
   }
 
+  const getCanvasNormPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+    };
+  };
+
   return (
     <div className={styles.splitLayout}>
       <div className={styles.pane}>
+        {tool.mode === "redact" && (
+          <div className="mk-pill" style={{ alignSelf: "flex-start" }}>
+            Click and drag directly over sensitive areas on the image to draw permanent black redaction boxes.
+          </div>
+        )}
         <div className={styles.previewStage}>
-          <canvas ref={canvasRef} />
+          <canvas
+            ref={canvasRef}
+            style={{ cursor: tool.mode === "redact" ? "crosshair" : "default" }}
+            onPointerDown={(e) => {
+              if (tool.mode !== "redact") return;
+              const p = getCanvasNormPos(e);
+              setRedactDrag({ sx: p.x, sy: p.y, cx: p.x, cy: p.y });
+            }}
+            onPointerMove={(e) => {
+              if (tool.mode !== "redact" || !redactDrag) return;
+              const p = getCanvasNormPos(e);
+              setRedactDrag((d) => (d ? { ...d, cx: p.x, cy: p.y } : null));
+            }}
+            onPointerUp={() => {
+              if (tool.mode !== "redact" || !redactDrag) return;
+              const w = Math.abs(redactDrag.cx - redactDrag.sx);
+              const h = Math.abs(redactDrag.cy - redactDrag.sy);
+              if (w > 0.008 && h > 0.008) {
+                setRedactBoxes((prev) => [
+                  ...prev,
+                  {
+                    x: Math.min(redactDrag.sx, redactDrag.cx),
+                    y: Math.min(redactDrag.sy, redactDrag.cy),
+                    w,
+                    h,
+                  },
+                ]);
+              }
+              setRedactDrag(null);
+            }}
+          />
         </div>
+
+        {tool.mode === "inspector" && files[0] && (
+          <div className={styles.panelCard}>
+            <div className="mk-section-title">Image Metadata &amp; Resolution</div>
+            <div className="mk-stat-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+              <div className="mk-stat-box"><div className="mk-stat-box__label">Dimensions</div><div className="mk-stat-box__value" style={{ fontSize: 15 }}>{imgEl.naturalWidth} × {imgEl.naturalHeight}</div></div>
+              <div className="mk-stat-box"><div className="mk-stat-box__label">Megapixels</div><div className="mk-stat-box__value" style={{ fontSize: 15 }}>{((imgEl.naturalWidth * imgEl.naturalHeight) / 1e6).toFixed(2)} MP</div></div>
+              <div className="mk-stat-box"><div className="mk-stat-box__label">Aspect Ratio</div><div className="mk-stat-box__value" style={{ fontSize: 15 }}>{(imgEl.naturalWidth / Math.max(1, imgEl.naturalHeight)).toFixed(2)}:1</div></div>
+              <div className="mk-stat-box"><div className="mk-stat-box__label">MIME Type</div><div className="mk-stat-box__value" style={{ fontSize: 14 }}>{files[0].type || "image"}</div></div>
+            </div>
+          </div>
+        )}
 
         {tool.mode === "to-base64" && b64Text && (
           <div className={styles.panelCard}>
@@ -358,6 +485,38 @@ export function ImageEngine({ tool }: { tool: ToolDefinition }) {
           <input type="range" className="mk-range" min={0.1} max={1} step={0.02} value={quality} onChange={(e) => setQuality(Number(e.target.value))} />
         </div>
 
+        {tool.mode === "crop" && (
+          <div>
+            <label className="mk-label">Crop Aspect Ratio</label>
+            <div className={styles.toolbarGroup}>
+              {(["1:1", "16:9", "4:3", "9:16", "free"] as const).map((ratio) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  className={`mk-btn mk-btn--sm ${cropAspect === ratio ? "mk-btn--primary" : ""}`}
+                  onClick={() => setCropAspect(ratio)}
+                >
+                  {ratio}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {tool.mode === "join" && (
+          <div>
+            <label className="mk-label">Stitch Direction ({allImgs.length} images)</label>
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={`mk-btn mk-btn--sm ${joinDir === "horizontal" ? "mk-btn--primary" : ""}`} onClick={() => setJoinDir("horizontal")}>Side by Side</button>
+              <button type="button" className={`mk-btn mk-btn--sm ${joinDir === "vertical" ? "mk-btn--primary" : ""}`} onClick={() => setJoinDir("vertical")}>Stacked Vertical</button>
+            </div>
+          </div>
+        )}
+        {tool.mode === "redact" && (
+          <div className={styles.toolbarGroup}>
+            <button type="button" className="mk-btn mk-btn--sm" onClick={() => setRedactBoxes((b) => b.slice(0, -1))} disabled={!redactBoxes.length}>Undo Box</button>
+            <button type="button" className="mk-btn mk-btn--sm" onClick={() => setRedactBoxes([])} disabled={!redactBoxes.length}>Clear All ({redactBoxes.length})</button>
+          </div>
+        )}
         {tool.mode === "watermark" && (
           <div><label className="mk-label">Watermark Text</label><input className="mk-input" value={watermark} onChange={(e) => setWatermark(e.target.value)} /></div>
         )}

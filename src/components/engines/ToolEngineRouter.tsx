@@ -29,36 +29,36 @@ const MediaEngine = dynamic(() => import("./MediaEngine").then((m) => m.MediaEng
 export function ToolEngineRouter({ tool }: { tool: ToolDefinition }) {
   switch (tool.engine) {
     case "text":
-      return <TextEngine tool={tool} />;
+      return <TextEngine key={tool.slug} tool={tool} />;
     case "convert":
-      return <ConvertEngine tool={tool} />;
+      return <ConvertEngine key={tool.slug} tool={tool} />;
     case "calc":
-      return <CalcEngine tool={tool} />;
+      return <CalcEngine key={tool.slug} tool={tool} />;
     case "dev":
-      return <DevEngine tool={tool} />;
+      return <DevEngine key={tool.slug} tool={tool} />;
     case "security":
-      return <SecurityEngine tool={tool} />;
+      return <SecurityEngine key={tool.slug} tool={tool} />;
     case "design":
-      return <DesignEngine tool={tool} />;
+      return <DesignEngine key={tool.slug} tool={tool} />;
     case "student":
-      return <StudentEngine tool={tool} />;
+      return <StudentEngine key={tool.slug} tool={tool} />;
     case "data":
-      return <DataEngine tool={tool} />;
+      return <DataEngine key={tool.slug} tool={tool} />;
     case "utility":
-      return <UtilityEngine tool={tool} />;
+      return <UtilityEngine key={tool.slug} tool={tool} />;
     case "image":
-      return <ImageEngine tool={tool} />;
+      return <ImageEngine key={tool.slug} tool={tool} />;
     case "pdf":
-      return <PdfEngine tool={tool} />;
+      return <PdfEngine key={tool.slug} tool={tool} />;
     case "office":
-      return <OfficeEngine tool={tool} />;
+      return <OfficeEngine key={tool.slug} tool={tool} />;
     case "doc":
-      return <DocEngine tool={tool} />;
+      return <DocEngine key={tool.slug} tool={tool} />;
     case "files":
-      return <FilesEngine tool={tool} />;
+      return <FilesEngine key={tool.slug} tool={tool} />;
     case "media":
-      return <MediaEngine tool={tool} />;
+      return <MediaEngine key={tool.slug} tool={tool} />;
     default:
-      return <TextEngine tool={tool} />;
+      return <TextEngine key={tool.slug} tool={tool} />;
   }
 }

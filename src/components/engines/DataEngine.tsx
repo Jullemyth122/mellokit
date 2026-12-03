@@ -262,6 +262,140 @@ export function DataEngine({ tool }: { tool: ToolDefinition }) {
         <pre className="mk-code-block">{exportOutput((tool.config?.format as string) || "json")}</pre>
       )}
 
+      {tool.mode === "profile" && parsed.fields.length > 0 && (
+        <div className={styles.panelCard}>
+          <div className="mk-section-title">Column Data Profiler ({parsed.rows.length} rows × {parsed.fields.length} columns)</div>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr><th>Column</th><th>Non-Null</th><th>Unique</th><th>Type</th><th>Min / Max / Mean</th></tr>
+              </thead>
+              <tbody>
+                {parsed.fields.map((col) => {
+                  const vals = parsed.rows.map((r) => String(r[col] ?? "").trim()).filter(Boolean);
+                  const nums = vals.map(Number).filter((n) => Number.isFinite(n));
+                  const isNum = vals.length > 0 && nums.length === vals.length;
+                  const mean = isNum ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : "—";
+                  return (
+                    <tr key={col}>
+                      <td><strong>{col}</strong></td>
+                      <td>{vals.length} / {parsed.rows.length}</td>
+                      <td>{new Set(vals).size}</td>
+                      <td>{isNum ? "Numeric" : "Text"}</td>
+                      <td>{isNum ? `${Math.min(...nums)} / ${Math.max(...nums)} / μ=${mean}` : `Sample: ${vals[0] || "—"}`}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tool.mode === "frequency" && parsed.fields.length > 0 && (() => {
+        const targetCol = parsed.fields[parsed.fields.length - 1] || parsed.fields[0];
+        const counts = new Map<string, number>();
+        filtered.forEach((r) => {
+          const k = String(r[targetCol] ?? "(empty)").trim() || "(empty)";
+          counts.set(k, (counts.get(k) || 0) + 1);
+        });
+        const sortedFreq = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+        const total = Math.max(1, filtered.length);
+        return (
+          <div className={styles.panelCard}>
+            <div className="mk-section-title">Frequency Distribution — &ldquo;{targetCol}&rdquo;</div>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>Value</th><th>Count</th><th>Share</th></tr></thead>
+                <tbody>
+                  {sortedFreq.map(([val, cnt]) => (
+                    <tr key={val}>
+                      <td><strong>{val}</strong></td>
+                      <td>{cnt}</td>
+                      <td>{((cnt / total) * 100).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {tool.mode === "pivot" && parsed.fields.length >= 2 && (() => {
+        const groupCol = parsed.fields.find((f) => parsed.rows.some((r) => !Number.isFinite(Number(r[f])))) || parsed.fields[0];
+        const valCol = parsed.fields.find((f) => f !== groupCol && parsed.rows.some((r) => Number.isFinite(Number(r[f])))) || parsed.fields[1];
+        const groups = new Map<string, number[]>();
+        filtered.forEach((r) => {
+          const key = String(r[groupCol] ?? "Other");
+          const v = Number(r[valCol]);
+          if (!groups.has(key)) groups.set(key, []);
+          if (Number.isFinite(v)) groups.get(key)!.push(v);
+        });
+        return (
+          <div className={styles.panelCard}>
+            <div className="mk-section-title">Group-By Pivot Table ({valCol} grouped by {groupCol})</div>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>{groupCol}</th><th>Count</th><th>Sum ({valCol})</th><th>Average ({valCol})</th></tr></thead>
+                <tbody>
+                  {[...groups.entries()].map(([g, arr]) => {
+                    const sum = arr.reduce((a, b) => a + b, 0);
+                    return (
+                      <tr key={g}>
+                        <td><strong>{g}</strong></td>
+                        <td>{arr.length}</td>
+                        <td>{sum.toFixed(2)}</td>
+                        <td>{arr.length ? (sum / arr.length).toFixed(2) : "0"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {tool.mode === "columns" && parsed.fields.length >= 2 && (
+        <div className={styles.panelCard}>
+          <div className="mk-section-title">Column Split &amp; Merge Actions</div>
+          <div className={styles.toolbarGroup}>
+            <button
+              type="button"
+              className="mk-btn mk-btn--sm"
+              onClick={() => {
+                const [c1, c2, ...rest] = parsed.fields;
+                const merged = parsed.rows.map((r) => {
+                  const next: Record<string, string> = { [`${c1}_${c2}`]: `${r[c1] ?? ""} - ${r[c2] ?? ""}` };
+                  rest.forEach((k) => { next[k] = r[k] ?? ""; });
+                  return next;
+                });
+                setCsvText(Papa.unparse(merged));
+                notify(`Merged "${c1}" + "${c2}" into "${c1}_${c2}"`);
+              }}
+            >
+              Merge First Two Columns ({parsed.fields[0]} + {parsed.fields[1]})
+            </button>
+            <button
+              type="button"
+              className="mk-btn mk-btn--sm"
+              onClick={() => {
+                const col = parsed.fields[0];
+                const splitRows = parsed.rows.map((r) => {
+                  const parts = String(r[col] ?? "").split(/\s+/);
+                  return { [`${col}_part1`]: parts[0] || "", [`${col}_part2`]: parts.slice(1).join(" "), ...r };
+                });
+                setCsvText(Papa.unparse(splitRows));
+                notify(`Split "${col}" on whitespace`);
+              }}
+            >
+              Split &ldquo;{parsed.fields[0]}&rdquo; on Spaces
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead><tr>{parsed.fields.map((f) => <th key={f}>{f}</th>)}</tr></thead>

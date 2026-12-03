@@ -279,11 +279,43 @@ export function DevEngine({ tool }: { tool: ToolDefinition }) {
 
           {jsonTab === "raw" ? (
             <textarea
+              aria-label="Raw JSON input"
               className={`${styles.editorArea} ${styles["editorArea--mono"]}`}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Paste JSON here..."
             />
+          ) : jsonTab === "tree" && parsed.ok ? (
+            <div className={styles.panelCard} style={{ minHeight: 380, overflow: "auto", fontFamily: "var(--font-mono)", fontSize: 12.5 }}>
+              {(() => {
+                const renderNode = (val: unknown, label?: string, depth = 0): React.ReactNode => {
+                  if (val !== null && typeof val === "object") {
+                    const isArr = Array.isArray(val);
+                    const entries = isArr ? val.map((v, i) => [String(i), v] as const) : Object.entries(val as Record<string, unknown>);
+                    return (
+                      <details key={`${label}-${depth}`} open={depth < 2} style={{ marginLeft: depth ? 16 : 0, marginBottom: 4 }}>
+                        <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--fg-primary)" }}>
+                          {label !== undefined && <span style={{ color: "var(--accent-brand)" }}>{label}: </span>}
+                          <span style={{ color: "var(--fg-tertiary)" }}>{isArr ? `Array(${entries.length})` : `Object(${entries.length})`}</span>
+                        </summary>
+                        <div style={{ borderLeft: "1px dashed var(--border-default)", paddingLeft: 10, marginTop: 4 }}>
+                          {entries.map(([k, v]) => renderNode(v, k, depth + 1))}
+                        </div>
+                      </details>
+                    );
+                  }
+                  return (
+                    <div key={`${label}-${depth}`} style={{ marginLeft: depth ? 16 : 0, marginBottom: 3 }}>
+                      {label !== undefined && <span style={{ color: "var(--accent-brand)", fontWeight: 600 }}>{label}: </span>}
+                      <span style={{ color: typeof val === "string" ? "var(--accent-success)" : typeof val === "number" ? "var(--accent-coral)" : "var(--fg-secondary)" }}>
+                        {JSON.stringify(val)}
+                      </span>
+                    </div>
+                  );
+                };
+                return renderNode(parsed.data, "root", 0);
+              })()}
+            </div>
           ) : (
             <pre className="mk-code-block" style={{ minHeight: 380 }}>
               {parsed.ok ? derived : `Syntax Error: ${parsed.error}`}

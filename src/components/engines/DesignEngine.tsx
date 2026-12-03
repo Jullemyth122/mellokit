@@ -342,7 +342,126 @@ export function DesignEngine({ tool }: { tool: ToolDefinition }) {
     );
   }
 
-  // Visual CSS Playground (box-shadow, border-radius, glassmorphism, flexbox, grid, pattern, blob, clip-path, type-scale)
+  if (tool.mode === "text-shadow") {
+    const css = `text-shadow: ${valA - 20}px ${Math.round(valC / 2)}px ${valB}px ${color}66;`;
+    return (
+      <div className={styles.splitLayout}>
+        <div className={styles.pane}>
+          <div className={styles.previewStage}>
+            <div style={{ fontSize: 42, fontWeight: 800, color: "var(--fg-primary)", textShadow: `${valA - 20}px ${Math.round(valC / 2)}px ${valB}px ${color}66`, letterSpacing: "-0.02em" }}>
+              Mellokit Studio
+            </div>
+          </div>
+          <pre className="mk-code-block">{css}</pre>
+        </div>
+        <aside className={styles.inspector}>
+          <div className="mk-section-title">Text Shadow Controls</div>
+          <div><label className="mk-label">Offset X ({valA - 20}px)</label><input type="range" className="mk-range" min={0} max={40} value={valA} onChange={(e) => setValA(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Offset Y ({Math.round(valC / 2)}px)</label><input type="range" className="mk-range" min={0} max={40} value={valC} onChange={(e) => setValC(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Blur Radius ({valB}px)</label><input type="range" className="mk-range" min={0} max={48} value={valB} onChange={(e) => setValB(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Shadow Tint</label><input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: "100%", height: 34 }} aria-label="Shadow color" /></div>
+          <button type="button" className="mk-btn mk-btn--primary" onClick={() => copy(css)}><Copy size={13} /> Copy CSS</button>
+        </aside>
+      </div>
+    );
+  }
+
+  if (tool.mode === "type-scale") {
+    const base = Math.max(12, Math.min(24, valA));
+    const ratios = [
+      { label: "Minor Third (1.200)", v: 1.2 },
+      { label: "Major Third (1.250)", v: 1.25 },
+      { label: "Perfect Fourth (1.333)", v: 1.333 },
+      { label: "Golden Ratio (1.618)", v: 1.618 },
+    ];
+    const ratio = ratios[Math.min(ratios.length - 1, Math.floor(valC / 13))]?.v ?? 1.25;
+    const steps = [
+      { tag: "H1", p: 4 },
+      { tag: "H2", p: 3 },
+      { tag: "H3", p: 2 },
+      { tag: "H4", p: 1 },
+      { tag: "Body", p: 0 },
+      { tag: "Small", p: -1 },
+    ];
+    const cssOut = steps
+      .map((s) => `--font-${s.tag.toLowerCase()}: ${(base * Math.pow(ratio, s.p)).toFixed(1)}px;`)
+      .join("\n");
+    return (
+      <div className={styles.splitLayout}>
+        <div className={styles.pane}>
+          <div className={styles.panelCard} style={{ gap: 14 }}>
+            {steps.map((s) => {
+              const px = Number((base * Math.pow(ratio, s.p)).toFixed(1));
+              return (
+                <div key={s.tag} style={{ display: "flex", alignItems: "baseline", gap: 12, borderBottom: "1px solid var(--border-subtle)", paddingBottom: 8 }}>
+                  <span className="mk-pill" style={{ minWidth: 74, justifyContent: "center" }}>{s.tag} · {px}px</span>
+                  <span style={{ fontSize: Math.min(54, px), fontWeight: s.p > 0 ? 700 : 400, lineHeight: 1.2 }}>
+                    The quick brown fox jumps over the lazy dog
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <pre className="mk-code-block">{`:root {\n${cssOut}\n}`}</pre>
+        </div>
+        <aside className={styles.inspector}>
+          <div className="mk-section-title">Modular Type Scale</div>
+          <div><label className="mk-label">Base Body Size ({base}px)</label><input type="range" className="mk-range" min={12} max={24} value={base} onChange={(e) => setValA(Number(e.target.value))} /></div>
+          <div>
+            <label className="mk-label">Scale Ratio ({ratio})</label>
+            <select className="mk-select" value={ratio} onChange={(e) => setValC(ratios.findIndex((r) => r.v === Number(e.target.value)) * 13)}>
+              {ratios.map((r) => <option key={r.label} value={r.v}>{r.label}</option>)}
+            </select>
+          </div>
+          <button type="button" className="mk-btn mk-btn--primary" onClick={() => copy(`:root {\n${cssOut}\n}`)}><Copy size={13} /> Copy CSS Scale</button>
+        </aside>
+      </div>
+    );
+  }
+
+  if (tool.mode === "blob") {
+    const pts = Math.max(5, Math.min(12, Math.round(valA / 5) + 4));
+    const amp = Math.max(6, Math.min(34, Math.round(valB / 2.2)));
+    const seed = valC + 1;
+    const cx = 150, cy = 150, r = 96;
+    const coords = Array.from({ length: pts }, (_, i) => {
+      const ang = (i / pts) * Math.PI * 2;
+      const rad = r + Math.sin(i * seed * 1.7 + seed) * amp;
+      return [cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad];
+    });
+    const d = coords.map((p, i) => {
+      const next = coords[(i + 1) % coords.length];
+      const mx = (p[0] + next[0]) / 2;
+      const my = (p[1] + next[1]) / 2;
+      return i === 0 ? `M ${mx.toFixed(1)} ${my.toFixed(1)}` : `Q ${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+    }).join(" ") + ` Q ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)} ${((coords[0][0] + coords[1][0]) / 2).toFixed(1)} ${((coords[0][1] + coords[1][1]) / 2).toFixed(1)} Z`;
+    const blobSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><path d="${d}" fill="${color}" /></svg>`;
+    return (
+      <div className={styles.splitLayout}>
+        <div className={styles.pane}>
+          <div className={styles.previewStage}>
+            <svg viewBox="0 0 300 300" style={{ width: 260, height: 260 }} aria-label="Generated organic SVG blob">
+              <path d={d} fill={color} />
+            </svg>
+          </div>
+          <pre className="mk-code-block">{blobSvg}</pre>
+        </div>
+        <aside className={styles.inspector}>
+          <div className="mk-section-title">SVG Blob Generator</div>
+          <div><label className="mk-label">Complexity ({pts} lobes)</label><input type="range" className="mk-range" min={5} max={40} value={valA} onChange={(e) => setValA(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Contrast / Wobble ({amp})</label><input type="range" className="mk-range" min={10} max={70} value={valB} onChange={(e) => setValB(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Shape Seed ({seed})</label><input type="range" className="mk-range" min={1} max={48} value={valC} onChange={(e) => setValC(Number(e.target.value))} /></div>
+          <div><label className="mk-label">Fill Color</label><input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: "100%", height: 34 }} aria-label="Blob fill color" /></div>
+          <div className={styles.toolbarGroup}>
+            <button type="button" className="mk-btn mk-btn--primary mk-btn--sm" onClick={() => copy(blobSvg)}><Copy size={12} /> Copy SVG</button>
+            <button type="button" className="mk-btn mk-btn--sm" onClick={() => downloadText(blobSvg, "mellokit-blob.svg", "image/svg+xml")}><Download size={12} /> Save SVG</button>
+          </div>
+        </aside>
+      </div>
+    );
+  }
+
+  // Visual CSS Playground (box-shadow, border-radius, glassmorphism, flexbox, grid, pattern, clip-path)
   const cssSnippet =
     tool.mode === "border-radius"
       ? `border-radius: ${valA}px ${valB}px ${valC}px ${valA}px;`
