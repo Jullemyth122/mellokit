@@ -293,10 +293,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
 
   .mobileMenuBtn {
     display: none;
+    flex-shrink: 0;
 
     @include bp-md {
       display: inline-flex;
@@ -307,10 +310,33 @@
 .breadcrumb {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 13px;
   color: var(--fg-tertiary);
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+
+  a,
+  span {
+    flex-shrink: 0;
+  }
+
+  > span:last-child {
+    flex-shrink: 1;
+    min-width: 0;
+    @include truncate;
+  }
+
+  @include bp-sm {
+    font-size: 12.5px;
+
+    // On narrow phones show clean "Desk / Tool Name" without wrapping into the Local badge
+    > a:nth-of-type(2),
+    > span:nth-of-type(2) {
+      display: none;
+    }
+  }
 
   a:hover {
     color: var(--accent-brand);

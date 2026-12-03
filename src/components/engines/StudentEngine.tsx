@@ -89,10 +89,10 @@ export function StudentEngine({ tool }: { tool: ToolDefinition }) {
           <div className="mk-section-title">Semester Courses</div>
           <div className={styles.fieldStack}>
             {courses.map((c, idx) => (
-              <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 90px 96px 34px", gap: 8 }}>
-                <input className="mk-input" value={c.name} placeholder="Course name" onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} />
-                <input type="number" className="mk-input" min={0} max={12} value={c.credits} onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, credits: Number(e.target.value) } : x)))} />
-                <select className="mk-select" value={c.grade} onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, grade: e.target.value } : x)))}>
+              <div key={idx} className={styles.courseRow}>
+                <input className={`mk-input ${styles.courseName}`} value={c.name} placeholder="Course name" aria-label="Course name" onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} />
+                <input type="number" className="mk-input" min={0} max={12} value={c.credits} aria-label="Course credits" onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, credits: Number(e.target.value) } : x)))} />
+                <select className="mk-select" value={c.grade} aria-label="Course grade" onChange={(e) => setCourses((prev) => prev.map((x, i) => (i === idx ? { ...x, grade: e.target.value } : x)))}>
                   {Object.keys(GRADE_POINTS).map((g) => <option key={g} value={g}>{g} ({GRADE_POINTS[g].toFixed(1)})</option>)}
                 </select>
                 <button type="button" className="mk-btn mk-btn--ghost mk-btn--icon" aria-label="Remove course" onClick={() => setCourses((prev) => prev.filter((_, i) => i !== idx))}>

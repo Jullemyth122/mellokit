@@ -264,12 +264,13 @@
   @include thin-scrollbar;
 
   @include bp-md {
+    order: 2;
     border-right: none;
-    border-bottom: 1px solid var(--border-default);
+    border-top: 1px solid var(--border-default);
     max-height: none;
     flex-direction: row;
     flex-wrap: wrap;
-    padding: 10px 12px;
+    padding: 12px;
   }
 }
 
@@ -376,8 +377,13 @@
   max-height: 820px;
   @include thin-scrollbar;
 
+  @include bp-md {
+    order: -1;
+  }
+
   @include bp-sm {
-    padding: 0 8px 24px;
+    padding: 12px 8px 24px;
+    max-height: none;
   }
 }
 
@@ -394,6 +400,10 @@
   padding: 4px 0;
   margin-bottom: 22px;
   user-select: none;
+
+  @include bp-sm {
+    display: none;
+  }
 }
 
 .rulerTrack {
@@ -473,6 +483,11 @@
   box-sizing: border-box;
   caret-color: #2563eb;
   word-break: break-word;
+
+  @include bp-sm {
+    padding: 20px 16px !important;
+    min-height: 460px;
+  }
 
   &:focus {
     box-shadow:

@@ -672,6 +672,10 @@ export function VisualPdfEditor({ tool }: { tool: ToolDefinition }) {
           setSelectedAnnId(null);
           setRedoStack([]);
           setHasUnsaved(false);
+          if (typeof window !== "undefined" && window.innerWidth < 640 && builtPages[0]) {
+            const fit = Math.max(0.48, Math.min(0.85, (window.innerWidth - 28) / Math.max(300, builtPages[0].pageWidthPt)));
+            setZoom(Number(fit.toFixed(2)));
+          }
           setStatusText(`${builtPages.length} pages · Runs in this browser · nothing uploaded`);
         }
       } catch (e) {

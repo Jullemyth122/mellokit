@@ -349,4 +349,29 @@
   max-width: 720px;
   width: 100%;
   margin: 0 auto;
+
+  @include bp-sm {
+    padding: 20px 16px;
+  }
+}
+
+.courseRow {
+  display: grid;
+  grid-template-columns: 1fr 86px 104px 34px;
+  gap: 8px;
+  align-items: center;
+
+  @include bp-sm {
+    grid-template-columns: 1fr 1fr 34px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-default);
+  }
+}
+
+.courseName {
+  @include bp-sm {
+    grid-column: 1 / -1;
+  }
 }
