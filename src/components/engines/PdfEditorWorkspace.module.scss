@@ -6,6 +6,7 @@
   min-height: calc(100dvh - 150px);
   background: var(--bg-canvas);
   border-bottom: 1px solid var(--border-default);
+  user-select: none;
 }
 
 // Pro Adobe/Sejda-style 2-tier PDF Toolbar
@@ -206,17 +207,102 @@
   user-select: none;
 }
 
-.inlineEditor {
+.textLayer {
   position: absolute;
-  z-index: 20;
-  min-width: 120px;
-  padding: 3px 6px;
-  border: 1.5px dashed var(--accent-brand);
-  border-radius: 4px;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.textLineHit {
+  position: absolute;
+  pointer-events: auto;
+  cursor: text;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 0;
+  transition: background 90ms ease, border-color 90ms ease;
+
+  &:hover {
+    background: rgba(79, 70, 229, 0.08);
+    border-color: rgba(79, 70, 229, 0.65);
+    border-style: dashed;
+  }
+
+  &[data-edited="true"] {
+    border-color: rgba(5, 150, 105, 0.35);
+    border-style: dashed;
+
+    &:hover {
+      background: rgba(5, 150, 105, 0.09);
+      border-color: #059669;
+    }
+  }
+}
+
+.inlineEditWrap {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  user-select: text;
+}
+
+.inlineMiniBar {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  background: #1c1917;
+  color: #ffffff;
+  border-radius: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+  z-index: 35;
+
+  button {
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: #e7e5e4;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    &[data-active="true"] {
+      background: #4f46e5;
+      color: #ffffff;
+    }
+  }
+}
+
+.inlineEditor {
+  min-width: 140px;
+  padding: 1px 4px;
+  border: 1.5px solid var(--accent-brand);
+  border-radius: 3px;
   outline: none;
-  font-family: "Plus Jakarta Sans", Helvetica, Arial, sans-serif;
-  line-height: 1.25;
-  box-shadow: var(--shadow-sm);
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.18;
+  background: #ffffff;
+  color: #18181b;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.2);
+  user-select: text;
 }
 
 .propPanel {
@@ -280,6 +366,7 @@
   background: var(--bg-subtle);
   font-size: 12px;
   cursor: pointer;
+  user-select: none;
 
   &[data-selected="true"] {
     border-color: var(--accent-brand);

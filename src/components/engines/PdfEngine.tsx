@@ -38,9 +38,8 @@ import styles from "./EngineWorkspace.module.scss";
 import ed from "./PdfEditorWorkspace.module.scss";
 
 type EditorTool =
+  | "edit-text"
   | "select"
-  | "text"
-  | "whiteout-text"
   | "highlight"
   | "draw"
   | "rect"
@@ -48,6 +47,18 @@ type EditorTool =
   | "check"
   | "redact"
   | "signature";
+
+interface ExtractedTextLine {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  baselineY: number;
+  fontSizePt: number;
+  isBold: boolean;
+}
 
 interface BaseAnn {
   id: string;
@@ -57,12 +68,14 @@ interface BaseAnn {
 interface TextAnn extends BaseAnn {
   kind: "text";
   x: number;
-  y: number;
+  y: number; // normalized baseline Y (0..1)
   text: string;
-  size: number;
+  size: number; // PDF points
   color: string;
   whiteout?: boolean;
   fontWeight?: "normal" | "bold";
+  sourceLineId?: string;
+  replaceRect?: { x: number; y: number; w: number; h: number };
 }
 
 interface BoxAnn extends BaseAnn {
@@ -108,13 +121,14 @@ interface VisualPageState {
   origIndex: number; // -1 means newly inserted blank page
   rotation: number;
   thumbUrl: string;
+  pageWidthPt: number;
+  pageHeightPt: number;
   annotations: PageAnnotation[];
 }
 
 const TOOL_HINTS: Record<EditorTool, string> = {
-  select: "Click any annotation to select it, drag to move, or press Delete to remove.",
-  text: "Click anywhere on the PDF page to type directly onto the document.",
-  "whiteout-text": "Click over existing PDF text to cover it with white and type replacement text.",
+  "edit-text": "Click ANY existing text on the PDF to edit or erase it directly — or click blank space to add new text.",
+  select: "Click any edit to select it, drag to move, double-click text to re-edit, or press Delete to remove.",
   highlight: "Click and drag across lines to highlight important passages.",
   draw: "Draw freehand notes, circles, or underlines directly on the page.",
   rect: "Click and drag to draw a crisp callout border box.",
@@ -150,6 +164,86 @@ async function getPdfJs() {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/workers/pdf.worker.min.mjs";
   return pdfjs;
+}
+
+// Extract clickable, grouped text lines from a PDF page for direct click-to-edit
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function extractEditableTextLines(pdfjs: any, page: any, extraRotation: number, pageKey: string): Promise<ExtractedTextLine[]> {
+  const vp = page.getViewport({ scale: 1, rotation: (page.rotate + extraRotation) % 360 });
+  const content = await page.getTextContent();
+  const stylesMap = content.styles || {};
+
+  interface RawChunk {
+    str: string;
+    xPx: number;
+    rightPx: number;
+    baselinePx: number;
+    topPx: number;
+    heightPx: number;
+    fontSizePt: number;
+    isBold: boolean;
+  }
+
+  const chunks: RawChunk[] = [];
+  for (const raw of content.items) {
+    if (!raw || typeof raw.str !== "string" || !raw.str.trim()) continue;
+    const tx = pdfjs.Util.transform(vp.transform, raw.transform);
+    const fontH = Math.max(6, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 10);
+    const xPx = tx[4];
+    const baselinePx = tx[5];
+    const wPx = Math.max(raw.width || 0, raw.str.length * fontH * 0.42);
+    const styleFamily = String(stylesMap[raw.fontName]?.fontFamily || "");
+    const isBold = /bold|black|heavy|demi|semi|medi|bd$/i.test(`${raw.fontName || ""} ${styleFamily}`);
+    chunks.push({
+      str: raw.str,
+      xPx,
+      rightPx: xPx + wPx,
+      baselinePx,
+      topPx: baselinePx - fontH * 0.88,
+      heightPx: fontH * 1.18,
+      fontSizePt: Math.max(7, Math.min(48, Math.round(fontH * 10) / 10)),
+      isBold,
+    });
+  }
+
+  // Sort top-to-bottom, then left-to-right
+  chunks.sort((a, b) => {
+    if (Math.abs(a.baselinePx - b.baselinePx) > Math.min(a.fontSizePt, b.fontSizePt) * 0.45) {
+      return a.baselinePx - b.baselinePx;
+    }
+    return a.xPx - b.xPx;
+  });
+
+  // Merge adjacent runs on the same baseline into natural editable lines
+  const merged: RawChunk[] = [];
+  for (const ch of chunks) {
+    const prev = merged[merged.length - 1];
+    const sameBaseline = prev && Math.abs(prev.baselinePx - ch.baselinePx) <= Math.max(prev.fontSizePt, ch.fontSizePt) * 0.45;
+    const gap = prev ? ch.xPx - prev.rightPx : Infinity;
+    const closeHoriz = prev && gap > -ch.fontSizePt * 1.5 && gap <= Math.max(prev.fontSizePt, ch.fontSizePt) * 2.4;
+    if (prev && sameBaseline && closeHoriz) {
+      const needsSpace = gap > prev.fontSizePt * 0.16 && !prev.str.endsWith(" ") && !ch.str.startsWith(" ");
+      prev.str = prev.str + (needsSpace ? " " : "") + ch.str;
+      prev.rightPx = Math.max(prev.rightPx, ch.rightPx);
+      prev.topPx = Math.min(prev.topPx, ch.topPx);
+      prev.heightPx = Math.max(prev.heightPx, ch.heightPx);
+      prev.fontSizePt = Math.max(prev.fontSizePt, ch.fontSizePt);
+    } else {
+      merged.push({ ...ch });
+    }
+  }
+
+  return merged.map((m, idx) => ({
+    id: `${pageKey}-line-${idx}`,
+    text: m.str.trim(),
+    x: Math.max(0, m.xPx / vp.width),
+    y: Math.max(0, m.topPx / vp.height),
+    w: Math.min(1, Math.max(0.02, (m.rightPx - m.xPx) / vp.width)),
+    h: Math.min(1, Math.max(0.012, m.heightPx / vp.height)),
+    baselineY: Math.max(0, Math.min(1, m.baselinePx / vp.height)),
+    fontSizePt: m.fontSizePt,
+    isBold: m.isBold,
+  }));
 }
 
 function hexToRgb01(hex: string): [number, number, number] {
@@ -209,21 +303,31 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
   const [visualPages, setVisualPages] = useState<VisualPageState[]>([]);
   const [redoStack, setRedoStack] = useState<PageAnnotation[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [editorTool, setEditorTool] = useState<EditorTool>(
-    (tool.config?.initialTool as EditorTool) || "select"
-  );
+  const [editorTool, setEditorTool] = useState<EditorTool>(() => {
+    const init = tool.config?.initialTool as string | undefined;
+    if (init === "highlight" || init === "redact" || init === "select") return init;
+    return "edit-text";
+  });
   const [selectedAnnId, setSelectedAnnId] = useState<string | null>(null);
   const [inkColor, setInkColor] = useState("#1c1917");
   const [strokeWidth, setStrokeWidth] = useState(2.6);
-  const [textSize, setTextSize] = useState(14);
+  const [textSize, setTextSize] = useState(12);
   const [zoom, setZoom] = useState(1.15);
+  const [pageTextLines, setPageTextLines] = useState<ExtractedTextLine[]>([]);
 
-  // Inline floating text input right on the PDF page
+  // Inline floating text editor (works for both direct-clicking existing PDF text & adding new text)
   const [inlineBox, setInlineBox] = useState<{
     x: number;
-    y: number;
+    y: number; // baseline Y (0..1)
+    topY: number; // top Y for positioning input box (0..1)
+    minW: number; // normalized min width (0..1)
     text: string;
-    whiteout: boolean;
+    size: number;
+    bold: boolean;
+    color: string;
+    sourceLineId?: string;
+    editingAnnId?: string;
+    replaceRect?: { x: number; y: number; w: number; h: number };
   } | null>(null);
 
   // Saved drawn signature DataURL for 1-click stamping
@@ -306,6 +410,7 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
       const maxThumbs = Math.min(doc.numPages, 50);
       for (let i = 1; i <= maxThumbs; i++) {
         const page = await doc.getPage(i);
+        const vp1 = page.getViewport({ scale: 1 });
         const vp = page.getViewport({ scale: 0.28 });
         const c = document.createElement("canvas");
         c.width = vp.width;
@@ -315,6 +420,8 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
           origIndex: i - 1,
           rotation: 0,
           thumbUrl: c.toDataURL("image/jpeg", 0.78),
+          pageWidthPt: vp1.width,
+          pageHeightPt: vp1.height,
           annotations: [],
         });
       }
@@ -337,13 +444,12 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
 
     const p1 = doc.addPage([595, 842]);
     p1.drawText("MELLOKIT PDF EDITOR — INTERACTIVE SAMPLE", { x: 48, y: 765, size: 16, font: bold, color: rgb(0.31, 0.27, 0.9) });
-    p1.drawText("Try every PDF editing tool right here on this page:", { x: 48, y: 728, size: 12, font: bold, color: rgb(0.12, 0.12, 0.14) });
-    p1.drawText("• Add Text: Click anywhere to type directly onto the PDF.", { x: 48, y: 700, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
-    p1.drawText("• Whiteout & Replace: Click over old text to cover it cleanly and retype.", { x: 48, y: 676, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
-    p1.drawText("• Highlight / Draw / Shapes / Checkmarks / Blackout Redact.", { x: 48, y: 652, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
-    p1.drawText("• Select & Drag: Switch to Select to move or delete any edit.", { x: 48, y: 628, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
+    p1.drawText("Click directly on ANY line of text below to edit or erase it:", { x: 48, y: 728, size: 12, font: bold, color: rgb(0.12, 0.12, 0.14) });
+    p1.drawText("Full-Stack Developer — Click this line to replace the title directly.", { x: 48, y: 700, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
+    p1.drawText("Hover any text on your PDF to see clickable blue edit boxes.", { x: 48, y: 676, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
+    p1.drawText("You can also highlight, draw, redact, stamp signatures, or reorder pages.", { x: 48, y: 652, size: 11.5, font, color: rgb(0.2, 0.2, 0.24) });
     p1.drawRectangle({ x: 48, y: 470, width: 499, height: 120, borderColor: rgb(0.84, 0.82, 0.78), borderWidth: 1.5, color: rgb(0.99, 0.98, 0.96) });
-    p1.drawText("Applicant Name:  [ Click here with Add Text ]", { x: 66, y: 552, size: 12, font, color: rgb(0.3, 0.3, 0.35) });
+    p1.drawText("Applicant Name:  Alex Rivera (click here to change name)", { x: 66, y: 552, size: 12, font, color: rgb(0.15, 0.15, 0.18) });
     p1.drawText("Checklist:   [  ] Reviewed   [  ] Approved   [  ] Submitted", { x: 66, y: 520, size: 12, font, color: rgb(0.3, 0.3, 0.35) });
     p1.drawText("Signature:   _________________________________", { x: 66, y: 488, size: 12, font, color: rgb(0.3, 0.3, 0.35) });
 
@@ -406,30 +512,48 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
   }, [consumePendingFile]);
 
   const redrawOverlay = useCallback(
-    (canvas: HTMLCanvasElement, anns: PageAnnotation[], selectedId: string | null) => {
+    (canvas: HTMLCanvasElement, anns: PageAnnotation[], selectedId: string | null, pageWidthPt = 595) => {
       const ctx = canvas.getContext("2d")!;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const ptScale = canvas.width / Math.max(1, pageWidthPt);
 
       for (const a of anns) {
         const isSel = a.id === selectedId;
         if (a.kind === "text") {
           ctx.save();
-          ctx.font = `${a.fontWeight === "bold" ? "700" : "500"} ${Math.round(a.size * zoom)}px "Plus Jakarta Sans", Helvetica, sans-serif`;
+          const pxSize = Math.max(7, a.size * ptScale);
+          ctx.font = `${a.fontWeight === "bold" ? "700" : "400"} ${pxSize}px Helvetica, Arial, sans-serif`;
           const tw = ctx.measureText(a.text).width;
-          const th = a.size * zoom * 1.25;
+          const th = pxSize * 1.2;
           const px = a.x * canvas.width;
           const py = a.y * canvas.height;
-          if (a.whiteout) {
+          if (a.replaceRect) {
+            const padX = Math.max(3, 2 * ptScale);
+            const padY = Math.max(2, 1.5 * ptScale);
             ctx.fillStyle = "#ffffff";
-            ctx.fillRect(px - 4, py - th + 4, tw + 10, th + 4);
+            ctx.fillRect(
+              a.replaceRect.x * canvas.width - padX,
+              a.replaceRect.y * canvas.height - padY,
+              a.replaceRect.w * canvas.width + padX * 2,
+              a.replaceRect.h * canvas.height + padY * 2
+            );
+          } else if (a.whiteout) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(px - 4, py - th + 4, Math.max(tw + 10, 40), th + 4);
           }
-          ctx.fillStyle = a.color;
-          ctx.fillText(a.text, px, py);
+          if (a.text) {
+            ctx.fillStyle = a.color;
+            ctx.fillText(a.text, px, py);
+          }
           if (isSel) {
             ctx.strokeStyle = "#4f46e5";
             ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 3]);
-            ctx.strokeRect(px - 5, py - th + 2, tw + 12, th + 6);
+            const boxX = a.replaceRect ? a.replaceRect.x * canvas.width - 2 : px - 4;
+            const boxY = a.replaceRect ? a.replaceRect.y * canvas.height - 2 : py - th + 2;
+            const boxW = Math.max(tw + 8, a.replaceRect ? a.replaceRect.w * canvas.width + 4 : 36);
+            const boxH = a.replaceRect ? a.replaceRect.h * canvas.height + 4 : th + 4;
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
           }
           ctx.restore();
         } else if (a.kind === "redact") {
@@ -544,11 +668,13 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
         const ctx = canvas.getContext("2d")!;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        redrawOverlay(overlay, vpState.annotations, selectedAnnId);
+        setPageTextLines([]);
+        redrawOverlay(overlay, vpState.annotations, selectedAnnId, 595);
         return;
       }
 
       if (!pdfJsDocRef.current) return;
+      const pdfjs = await getPdfJs();
       const page = await pdfJsDocRef.current.getPage(vpState.origIndex + 1);
       const viewport = page.getViewport({ scale: zoom, rotation: (page.rotate + vpState.rotation) % 360 });
       if (cancelled) return;
@@ -557,7 +683,10 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
       overlay.width = viewport.width;
       overlay.height = viewport.height;
       await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
-      if (!cancelled) redrawOverlay(overlay, vpState.annotations, selectedAnnId);
+      if (cancelled) return;
+      redrawOverlay(overlay, vpState.annotations, selectedAnnId, vpState.pageWidthPt);
+      const extracted = await extractEditableTextLines(pdfjs, page, vpState.rotation, `p${vpState.origIndex}-r${vpState.rotation}`);
+      if (!cancelled) setPageTextLines(extracted);
     })();
     return () => { cancelled = true; };
   }, [visualPages, activeIdx, zoom, tool.mode, selectedAnnId, redrawOverlay]);
@@ -615,20 +744,85 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
     );
   };
 
-  const commitInlineText = () => {
+  const openLineForEdit = (line: ExtractedTextLine) => {
+    const activePage = visualPages[activeIdx];
+    const existing = activePage?.annotations.find(
+      (a): a is TextAnn => a.kind === "text" && a.sourceLineId === line.id
+    );
+    setInlineBox({
+      x: existing ? existing.x : line.x,
+      y: existing ? existing.y : line.baselineY,
+      topY: line.y,
+      minW: Math.max(line.w, 0.16),
+      text: existing ? existing.text : line.text,
+      size: existing ? existing.size : line.fontSizePt,
+      bold: existing ? existing.fontWeight === "bold" : line.isBold,
+      color: existing ? existing.color : inkColor,
+      sourceLineId: line.id,
+      editingAnnId: existing?.id,
+      replaceRect: existing?.replaceRect || { x: line.x, y: line.y, w: line.w, h: line.h },
+    });
+    setTimeout(() => {
+      inlineInputRef.current?.focus();
+      inlineInputRef.current?.select();
+    }, 10);
+  };
+
+  const commitInlineText = (forceErase = false) => {
     if (!inlineBox) return;
-    if (inlineBox.text.trim()) {
-      addAnnotationToActive({
+    const nextText = forceErase ? "" : inlineBox.text;
+    const isReplacingExisting = Boolean(inlineBox.replaceRect);
+    const activePage = visualPages[activeIdx];
+
+    if (inlineBox.editingAnnId) {
+      if (!nextText.trim() && !isReplacingExisting) {
+        setVisualPages((prev) =>
+          prev.map((p, i) => (i === activeIdx ? { ...p, annotations: p.annotations.filter((a) => a.id !== inlineBox.editingAnnId) } : p))
+        );
+      } else {
+        setVisualPages((prev) =>
+          prev.map((p, i) =>
+            i === activeIdx
+              ? {
+                  ...p,
+                  annotations: p.annotations.map((a) =>
+                    a.id === inlineBox.editingAnnId && a.kind === "text"
+                      ? { ...a, text: nextText, size: inlineBox.size, fontWeight: inlineBox.bold ? "bold" : "normal", color: inlineBox.color }
+                      : a
+                  ),
+                }
+              : p
+          )
+        );
+      }
+      setInlineBox(null);
+      return;
+    }
+
+    // Check if user left an existing PDF line completely unchanged
+    if (inlineBox.sourceLineId && !forceErase) {
+      const origLine = pageTextLines.find((l) => l.id === inlineBox.sourceLineId);
+      if (origLine && origLine.text === nextText && Math.abs(origLine.fontSizePt - inlineBox.size) < 0.2 && origLine.isBold === inlineBox.bold) {
+        setInlineBox(null);
+        return;
+      }
+    }
+
+    if (nextText.trim() || isReplacingExisting) {
+      const newAnn: TextAnn = {
         id: uid(),
         kind: "text",
         x: inlineBox.x,
         y: inlineBox.y,
-        text: inlineBox.text.trim(),
-        size: textSize,
-        color: inkColor,
-        whiteout: inlineBox.whiteout,
-        fontWeight: "normal",
-      });
+        text: nextText,
+        size: inlineBox.size,
+        color: inlineBox.color,
+        whiteout: isReplacingExisting,
+        fontWeight: inlineBox.bold ? "bold" : "normal",
+        sourceLineId: inlineBox.sourceLineId,
+        replaceRect: inlineBox.replaceRect,
+      };
+      if (activePage) addAnnotationToActive(newAnn);
     }
     setInlineBox(null);
   };
@@ -656,8 +850,37 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
       return;
     }
 
-    if (editorTool === "text" || editorTool === "whiteout-text") {
-      setInlineBox({ x: pos.x, y: pos.y, text: "", whiteout: editorTool === "whiteout-text" });
+    if (editorTool === "edit-text") {
+      // Check if user clicked on an already-added text annotation first
+      const hitText = [...activePage.annotations]
+        .reverse()
+        .find((a): a is TextAnn => a.kind === "text" && hitTestAnnotation(a, pos.x, pos.y));
+      if (hitText) {
+        setInlineBox({
+          x: hitText.x,
+          y: hitText.y,
+          topY: hitText.replaceRect ? hitText.replaceRect.y : Math.max(0, hitText.y - 0.018),
+          minW: hitText.replaceRect ? Math.max(hitText.replaceRect.w, 0.16) : 0.22,
+          text: hitText.text,
+          size: hitText.size,
+          bold: hitText.fontWeight === "bold",
+          color: hitText.color,
+          sourceLineId: hitText.sourceLineId,
+          editingAnnId: hitText.id,
+          replaceRect: hitText.replaceRect,
+        });
+      } else {
+        setInlineBox({
+          x: pos.x,
+          y: pos.y,
+          topY: Math.max(0, pos.y - 0.016),
+          minW: 0.22,
+          text: "",
+          size: textSize,
+          bold: false,
+          color: inkColor,
+        });
+      }
       setTimeout(() => inlineInputRef.current?.focus(), 10);
       return;
     }
@@ -733,7 +956,7 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
 
     if (activeStrokeRef.current) {
       activeStrokeRef.current.points.push(pos);
-      redrawOverlay(overlay, [...activePage.annotations, activeStrokeRef.current], selectedAnnId);
+      redrawOverlay(overlay, [...activePage.annotations, activeStrokeRef.current], selectedAnnId, activePage.pageWidthPt);
     } else if (boxStartRef.current) {
       const s = boxStartRef.current;
       const preview: PageAnnotation =
@@ -749,7 +972,7 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
               color: editorTool === "rect" ? inkColor : "#000000",
               lineWidth: strokeWidth,
             };
-      redrawOverlay(overlay, [...activePage.annotations, preview], selectedAnnId);
+      redrawOverlay(overlay, [...activePage.annotations, preview], selectedAnnId, activePage.pageWidthPt);
     }
   };
 
@@ -815,7 +1038,14 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
   const addBlankPage = () => {
     setVisualPages((prev) => [
       ...prev,
-      { origIndex: -1, rotation: 0, thumbUrl: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='160'><rect width='100%25' height='100%25' fill='white'/></svg>", annotations: [] },
+      {
+        origIndex: -1,
+        rotation: 0,
+        thumbUrl: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='160'><rect width='100%25' height='100%25' fill='white'/></svg>",
+        pageWidthPt: 595,
+        pageHeightPt: 842,
+        annotations: [],
+      },
     ]);
     setActiveIdx(visualPages.length);
     notify("Added blank page");
@@ -856,11 +1086,21 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
             const usedFont = ann.fontWeight === "bold" ? bold : font;
             const px = ann.x * pw;
             const py = ph - ann.y * ph;
-            if (ann.whiteout) {
-              const tw = usedFont.widthOfTextAtSize(ann.text, ann.size);
+            if (ann.replaceRect) {
+              page.drawRectangle({
+                x: Math.max(0, ann.replaceRect.x * pw - 2),
+                y: Math.max(0, ph - (ann.replaceRect.y + ann.replaceRect.h) * ph - 1.5),
+                width: ann.replaceRect.w * pw + 4,
+                height: ann.replaceRect.h * ph + 3,
+                color: rgb(1, 1, 1),
+              });
+            } else if (ann.whiteout) {
+              const tw = usedFont.widthOfTextAtSize(ann.text || " ", ann.size);
               page.drawRectangle({ x: px - 3, y: py - 3, width: tw + 8, height: ann.size * 1.3, color: rgb(1, 1, 1) });
             }
-            page.drawText(ann.text.replace(/[^\x20-\x7E]/g, " "), { x: px, y: py, size: ann.size, font: usedFont, color: rgb(r, g, b) });
+            if (ann.text) {
+              page.drawText(ann.text.replace(/[^\x20-\x7E]/g, " "), { x: px, y: py, size: ann.size, font: usedFont, color: rgb(r, g, b) });
+            }
           } else if (ann.kind === "redact") {
             page.drawRectangle({ x: ann.x * pw, y: ph - (ann.y + ann.h) * ph, width: ann.w * pw, height: ann.h * ph, color: rgb(0, 0, 0) });
           } else if (ann.kind === "rect") {
@@ -943,9 +1183,8 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
           <div className={ed.toolCluster}>
             {(
               [
-                ["select", "Select", MousePointer2],
-                ["text", "Text", TypeIcon],
-                ["whiteout-text", "Whiteout & Edit", Eraser],
+                ["edit-text", "Edit Text", TypeIcon],
+                ["select", "Move", MousePointer2],
                 ["highlight", "Highlight", Highlighter],
                 ["draw", "Pen", Pen],
                 ["rect", "Box", Square],
@@ -961,7 +1200,10 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
                 className={ed.toolBtn}
                 aria-pressed={editorTool === id}
                 title={TOOL_HINTS[id]}
-                onClick={() => setEditorTool(id)}
+                onClick={() => {
+                  if (inlineBox) commitInlineText();
+                  setEditorTool(id);
+                }}
               >
                 <Icon size={14} />
                 <span>{label}</span>
@@ -1006,7 +1248,12 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
         </div>
 
         <div className={ed.hintBar} role="status" aria-live="polite">
-          <span>Tip: {TOOL_HINTS[editorTool]}</span>
+          <span>
+            {TOOL_HINTS[editorTool]}
+            {editorTool === "edit-text" && pageTextLines.length > 0 && (
+              <strong style={{ marginLeft: 8 }}>({pageTextLines.length} clickable text lines ready)</strong>
+            )}
+          </span>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <button type="button" className="mk-btn mk-btn--ghost mk-btn--sm" disabled={activeIdx === 0} onClick={() => setActiveIdx((i) => Math.max(0, i - 1))} aria-label="Previous page">
               <ChevronLeft size={14} />
@@ -1061,33 +1308,124 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  cursor: editorTool === "select" ? "default" : editorTool === "text" || editorTool === "whiteout-text" ? "text" : "crosshair",
+                  cursor: editorTool === "select" ? "default" : editorTool === "edit-text" ? "text" : "crosshair",
                   touchAction: "none",
                 }}
                 onPointerDown={onOverlayDown}
                 onPointerMove={onOverlayMove}
                 onPointerUp={onOverlayUp}
               />
+
+              {/* Direct Click-to-Edit Existing PDF Text Layer */}
+              {editorTool === "edit-text" && pageTextLines.length > 0 && (
+                <div className={ed.textLayer} aria-label="Editable PDF text lines">
+                  {pageTextLines.map((line) => {
+                    const isCurrentlyEditing = inlineBox?.sourceLineId === line.id;
+                    if (isCurrentlyEditing) return null;
+                    const editedAnn = activePage?.annotations.find(
+                      (a): a is TextAnn => a.kind === "text" && a.sourceLineId === line.id
+                    );
+                    return (
+                      <button
+                        key={line.id}
+                        type="button"
+                        className={ed.textLineHit}
+                        data-edited={Boolean(editedAnn)}
+                        title={editedAnn ? `Edited: "${editedAnn.text || "(erased)"}" — click to edit again` : `Click to edit: "${line.text}"`}
+                        aria-label={`Edit PDF text: ${line.text}`}
+                        style={{
+                          left: `${Math.max(0, line.x * 100 - 0.3)}%`,
+                          top: `${Math.max(0, line.y * 100 - 0.2)}%`,
+                          width: `${Math.min(100, line.w * 100 + 0.8)}%`,
+                          height: `${Math.min(100, line.h * 100 + 0.5)}%`,
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (inlineBox) commitInlineText();
+                          openLineForEdit(line);
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Floating Inline Text Editor (matches exact PDF line position & font) */}
               {inlineBox && (
-                <input
-                  ref={inlineInputRef}
-                  className={ed.inlineEditor}
-                  value={inlineBox.text}
-                  placeholder={inlineBox.whiteout ? "Type replacement text..." : "Type text & press Enter"}
+                <div
+                  className={ed.inlineEditWrap}
                   style={{
                     left: `${inlineBox.x * 100}%`,
-                    top: `${Math.max(0, inlineBox.y * 100 - 2.5)}%`,
-                    fontSize: Math.round(textSize * zoom),
-                    color: inkColor,
-                    background: inlineBox.whiteout ? "#ffffff" : "rgba(255,255,255,0.9)",
+                    top: `${Math.max(0, inlineBox.topY * 100 - 0.2)}%`,
+                    minWidth: `${Math.max(inlineBox.minW * 100, 18)}%`,
+                    maxWidth: `${Math.max(25, 98 - inlineBox.x * 100)}%`,
                   }}
-                  onChange={(e) => setInlineBox((b) => (b ? { ...b, text: e.target.value } : null))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); commitInlineText(); }
-                    else if (e.key === "Escape") setInlineBox(null);
-                  }}
-                  onBlur={commitInlineText}
-                />
+                >
+                  <div
+                    className={ed.inlineMiniBar}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <button
+                      type="button"
+                      data-active={inlineBox.bold}
+                      title="Toggle Bold"
+                      onClick={() => setInlineBox((b) => (b ? { ...b, bold: !b.bold } : null))}
+                    >
+                      B
+                    </button>
+                    <button
+                      type="button"
+                      title="Smaller font"
+                      onClick={() => setInlineBox((b) => (b ? { ...b, size: Math.max(7, +(b.size - 1).toFixed(1)) } : null))}
+                    >
+                      A-
+                    </button>
+                    <span style={{ fontSize: 10.5, padding: "0 3px", opacity: 0.85 }}>{Math.round(inlineBox.size)}pt</span>
+                    <button
+                      type="button"
+                      title="Larger font"
+                      onClick={() => setInlineBox((b) => (b ? { ...b, size: Math.min(48, +(b.size + 1).toFixed(1)) } : null))}
+                    >
+                      A+
+                    </button>
+                    {inlineBox.replaceRect && (
+                      <button
+                        type="button"
+                        title="Erase this line from the PDF"
+                        onClick={() => commitInlineText(true)}
+                      >
+                        <Eraser size={11} /> Erase
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-active="true"
+                      title="Save edit (Enter)"
+                      onClick={() => commitInlineText(false)}
+                    >
+                      <Check size={11} /> Done
+                    </button>
+                  </div>
+                  <input
+                    ref={inlineInputRef}
+                    className={ed.inlineEditor}
+                    value={inlineBox.text}
+                    placeholder="Type text & press Enter"
+                    style={{
+                      width: `${Math.max(12, inlineBox.text.length + 2)}ch`,
+                      maxWidth: "100%",
+                      fontSize: Math.max(9, inlineBox.size * zoom),
+                      fontWeight: inlineBox.bold ? 700 : 400,
+                      color: inlineBox.color,
+                    }}
+                    onChange={(e) => setInlineBox((b) => (b ? { ...b, text: e.target.value } : null))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); commitInlineText(false); }
+                      else if (e.key === "Escape") setInlineBox(null);
+                    }}
+                    onBlur={() => commitInlineText(false)}
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -1194,7 +1532,9 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
             <div className={ed.propCard}>
               <div className="mk-section-title">Page {activeIdx + 1} Edits ({activePage?.annotations.length || 0})</div>
               {!activePage?.annotations.length ? (
-                <p style={{ fontSize: 12, color: "var(--fg-tertiary)" }}>No edits on this page yet. Pick a tool above to annotate.</p>
+                <p style={{ fontSize: 12, color: "var(--fg-tertiary)", lineHeight: 1.5 }}>
+                  Click any existing text on the PDF page to edit or erase it directly, or pick a markup tool above.
+                </p>
               ) : (
                 <div className={styles.fieldStack} style={{ gap: 6 }}>
                   {activePage.annotations.map((a, idx) => (
@@ -1202,10 +1542,10 @@ export function PdfEngine({ tool }: { tool: ToolDefinition }) {
                       key={a.id}
                       className={ed.annItem}
                       data-selected={a.id === selectedAnnId}
-                      onClick={() => { setSelectedAnnId(a.id); setEditorTool("select"); }}
+                      onClick={() => setSelectedAnnId(a.id)}
                     >
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {idx + 1}. {a.kind === "text" ? `"${a.text}"` : a.kind.toUpperCase()}
+                        {idx + 1}. {a.kind === "text" ? (a.text ? `"${a.text}"` : "Erased line") : a.kind.toUpperCase()}
                       </span>
                       <button
                         type="button"
