@@ -206,7 +206,12 @@ export function UtilityEngine({ tool }: { tool: ToolDefinition }) {
 
     if (tool.mode === "timezone") {
       const zones = ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Singapore", "Asia/Tokyo"];
-      const now = new Date();
+      const [now, setNow] = useState<Date | null>(null);
+      useEffect(() => {
+        setNow(new Date());
+        const id = setInterval(() => setNow(new Date()), 1000);
+        return () => clearInterval(id);
+      }, []);
       return (
         <div className={styles.pane}>
           <div className="mk-stat-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
@@ -214,7 +219,7 @@ export function UtilityEngine({ tool }: { tool: ToolDefinition }) {
               <div key={tz} className="mk-stat-box">
                 <div className="mk-stat-box__label">{tz}</div>
                 <div className="mk-stat-box__value" style={{ fontSize: 16 }}>
-                  {new Intl.DateTimeFormat("en-US", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(now)}
+                  {now ? new Intl.DateTimeFormat("en-US", { timeZone: tz, dateStyle: "medium", timeStyle: "medium" }).format(now) : "—"}
                 </div>
               </div>
             ))}

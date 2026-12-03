@@ -180,47 +180,47 @@ const MARGIN_METRICS: Record<MarginPreset, { padPx: number; twip: number; pct: n
 
 /* ======================== SSR-SAFE HTML PARSING & EXPORTERS ======================== */
 
+function decodeHtmlEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+}
+
 function htmlToPlainLines(html: string): { tag: string; text: string }[] {
-  if (typeof document === "undefined") {
-    const stripped = html
-      .replace(/<h1[^>]*>(.*?)<\/h1>/gi, "H1|||$1\n")
-      .replace(/<h2[^>]*>(.*?)<\/h2>/gi, "H2|||$1\n")
-      .replace(/<h3[^>]*>(.*?)<\/h3>/gi, "H3|||$1\n")
-      .replace(/<li[^>]*>(.*?)<\/li>/gi, "LI|||$1\n")
-      .replace(/<p[^>]*>(.*?)<\/p>/gi, "P|||$1\n")
-      .replace(/<[^>]+>/g, "");
-    return stripped
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => {
-        const [tag, rest] = l.includes("|||") ? l.split("|||") : ["p", l];
-        return { tag: tag.toLowerCase(), text: rest.trim() };
-      });
-  }
-  const div = document.createElement("div");
-  div.innerHTML = html;
-  const items: { tag: string; text: string }[] = [];
-  const walk = (el: Element) => {
-    const tag = el.tagName.toLowerCase();
-    if (["h1", "h2", "h3", "p", "li", "blockquote"].includes(tag)) {
-      const txt = (el.textContent || "").trim();
-      if (txt) items.push({ tag, text: txt });
-      return;
-    }
-    if (tag === "tr") {
-      const cells = Array.from(el.children)
-        .map((c) => (c.textContent || "").trim())
+  // Deterministic pure-JS parser — identical output on SSR and client (zero hydration mismatch!)
+  const normalized = html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (_, inner) => {
+      const cells = [...String(inner).matchAll(/<(?:th|td)[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)]
+        .map((m) => decodeHtmlEntities(m[1].replace(/<[^>]+>/g, "")).trim())
         .filter(Boolean);
-      if (cells.length) items.push({ tag: "p", text: cells.join("  |  ") });
-      return;
-    }
-    Array.from(el.children).forEach(walk);
-  };
-  Array.from(div.children).forEach(walk);
-  if (!items.length && div.textContent?.trim()) {
-    items.push({ tag: "p", text: div.textContent.trim() });
-  }
+      return cells.length ? `P|||${cells.join(" | ")}\n` : "";
+    })
+    .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "H1|||$1\n")
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "H2|||$1\n")
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "H3|||$1\n")
+    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "BLOCKQUOTE|||$1\n")
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "LI|||$1\n")
+    .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, "P|||$1\n")
+    .replace(/<[^>]+>/g, "");
+
+  const items = normalized
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const idx = l.indexOf("|||");
+      const tag = idx >= 0 ? l.slice(0, idx).toLowerCase() : "p";
+      const raw = idx >= 0 ? l.slice(idx + 3) : l;
+      const text = decodeHtmlEntities(raw).replace(/\s+/g, " ").trim();
+      return { tag, text };
+    })
+    .filter((x) => x.text.length > 0);
+
   return items;
 }
 

@@ -35,20 +35,149 @@ function factorial(n: number): number {
 }
 
 function safeMathEval(expr: string): number {
-  const cleaned = expr
-    .replace(/\^/g, "**")
-    .replace(/\bpi\b/gi, String(Math.PI))
-    .replace(/\be\b/g, String(Math.E))
-    .replace(/\b(sin|cos|tan|sqrt|abs|log|log10|log2|exp|ceil|floor|round)\b/g, "Math.$1");
-  if (!/^[0-9+\-*/().,\sMatha-z0-9]+$/.test(cleaned)) return NaN;
-  try {
-    // Only arithmetic & Math.* allowed above — zero globals/DOM access
-    const fn = new Function(`"use strict"; return (${cleaned});`);
-    const v = Number(fn());
-    return Number.isFinite(v) ? v : NaN;
-  } catch {
+  const input = expr.trim();
+  if (!input) return NaN;
+
+  type Tok = { type: "num"; v: number } | { type: "id"; v: string } | { type: "op"; v: string };
+  const tokens: Tok[] = [];
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[0-9.]/.test(ch)) {
+      let s = "";
+      while (i < input.length && /[0-9.eE]/.test(input[i])) {
+        if ((input[i] === "e" || input[i] === "E") && (input[i + 1] === "+" || input[i + 1] === "-")) {
+          s += input[i] + input[i + 1];
+          i += 2;
+        } else {
+          s += input[i++];
+        }
+      }
+      const num = Number(s);
+      if (!Number.isFinite(num)) return NaN;
+      tokens.push({ type: "num", v: num });
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(ch)) {
+      let s = "";
+      while (i < input.length && /[a-zA-Z0-9_]/.test(input[i])) s += input[i++];
+      tokens.push({ type: "id", v: s.toLowerCase() });
+      continue;
+    }
+    if ("+-*/%^(),".includes(ch)) {
+      if (ch === "*" && input[i + 1] === "*") {
+        tokens.push({ type: "op", v: "^" });
+        i += 2;
+      } else {
+        tokens.push({ type: "op", v: ch });
+        i++;
+      }
+      continue;
+    }
     return NaN;
   }
+
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const consume = () => tokens[pos++];
+
+  const FUNCS: Record<string, (...a: number[]) => number> = {
+    sin: Math.sin,
+    cos: Math.cos,
+    tan: Math.tan,
+    asin: Math.asin,
+    acos: Math.acos,
+    atan: Math.atan,
+    sqrt: Math.sqrt,
+    abs: Math.abs,
+    log: Math.log10,
+    ln: Math.log,
+    log10: Math.log10,
+    log2: Math.log2,
+    exp: Math.exp,
+    ceil: Math.ceil,
+    floor: Math.floor,
+    round: Math.round,
+    pow: Math.pow,
+    min: Math.min,
+    max: Math.max,
+  };
+
+  function parseAdd(): number {
+    let left = parseMul();
+    while (peek()?.type === "op" && (peek()!.v === "+" || peek()!.v === "-")) {
+      const op = consume().v;
+      const right = parseMul();
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseMul(): number {
+    let left = parsePow();
+    while (peek()?.type === "op" && (peek()!.v === "*" || peek()!.v === "/" || peek()!.v === "%")) {
+      const op = consume().v;
+      const right = parsePow();
+      left = op === "*" ? left * right : op === "/" ? left / right : left % right;
+    }
+    return left;
+  }
+
+  function parsePow(): number {
+    const base = parseUnary();
+    if (peek()?.type === "op" && peek()!.v === "^") {
+      consume();
+      return Math.pow(base, parsePow());
+    }
+    return base;
+  }
+
+  function parseUnary(): number {
+    if (peek()?.type === "op" && (peek()!.v === "+" || peek()!.v === "-")) {
+      const op = consume().v;
+      const v = parseUnary();
+      return op === "-" ? -v : v;
+    }
+    return parsePrimary();
+  }
+
+  function parsePrimary(): number {
+    const t = peek();
+    if (!t) return NaN;
+    if (t.type === "num") { consume(); return t.v; }
+    if (t.type === "id") {
+      consume();
+      if (t.v === "pi") return Math.PI;
+      if (t.v === "e") return Math.E;
+      const fn = FUNCS[t.v];
+      if (!fn || peek()?.type !== "op" || peek()!.v !== "(") return NaN;
+      consume();
+      const args: number[] = [];
+      if (!(peek()?.type === "op" && peek()!.v === ")")) {
+        args.push(parseAdd());
+        while (peek()?.type === "op" && peek()!.v === ",") {
+          consume();
+          args.push(parseAdd());
+        }
+      }
+      if (peek()?.type !== "op" || peek()!.v !== ")") return NaN;
+      consume();
+      return fn(...args);
+    }
+    if (t.type === "op" && t.v === "(") {
+      consume();
+      const val = parseAdd();
+      if (peek()?.type !== "op" || peek()!.v !== ")") return NaN;
+      consume();
+      return val;
+    }
+    return NaN;
+  }
+
+  const result = parseAdd();
+  if (pos !== tokens.length || !Number.isFinite(result)) return NaN;
+  return result;
 }
 
 const SCHEMAS: Record<

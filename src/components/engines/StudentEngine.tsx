@@ -340,23 +340,103 @@ export function StudentEngine({ tool }: { tool: ToolDefinition }) {
     );
   }
 
-  // 7. Boolean Truth Table Generator
+  // 7. Boolean Truth Table Generator (100% CSP-safe recursive-descent parser, zero eval)
   if (tool.mode === "truth-table") {
     const [expr, setExpr] = useState("(A && B) || !C");
     const vars = [...new Set(expr.match(/\b[A-Z]\b/g) || [])].slice(0, 5);
+    const evalBool = (source: string, env: Record<string, boolean>): boolean | null => {
+      const normalized = source
+        .replace(/\bAND\b/gi, "&&")
+        .replace(/\bOR\b/gi, "||")
+        .replace(/\bXOR\b/gi, "^")
+        .replace(/\bNOT\b/gi, "!");
+      const toks: string[] = [];
+      let i = 0;
+      while (i < normalized.length) {
+        const ch = normalized[i];
+        if (/\s/.test(ch)) { i++; continue; }
+        if (normalized.slice(i, i + 2) === "&&" || normalized.slice(i, i + 2) === "||") {
+          toks.push(normalized.slice(i, i + 2));
+          i += 2;
+        } else if ("&|^!()01".includes(ch) || /[A-Z]/.test(ch)) {
+          toks.push(ch === "&" ? "&&" : ch === "|" ? "||" : ch);
+          i++;
+        } else {
+          return null;
+        }
+      }
+      let p = 0;
+      const parseOr = (): boolean | null => {
+        let left = parseXor();
+        if (left === null) return null;
+        while (toks[p] === "||") {
+          p++;
+          const r = parseXor();
+          if (r === null) return null;
+          left = left || r;
+        }
+        return left;
+      };
+      const parseXor = (): boolean | null => {
+        let left = parseAnd();
+        if (left === null) return null;
+        while (toks[p] === "^") {
+          p++;
+          const r = parseAnd();
+          if (r === null) return null;
+          left = left !== r;
+        }
+        return left;
+      };
+      const parseAnd = (): boolean | null => {
+        let left = parseNot();
+        if (left === null) return null;
+        while (toks[p] === "&&") {
+          p++;
+          const r = parseNot();
+          if (r === null) return null;
+          left = left && r;
+        }
+        return left;
+      };
+      const parseNot = (): boolean | null => {
+        if (toks[p] === "!") {
+          p++;
+          const v = parseNot();
+          return v === null ? null : !v;
+        }
+        return parseAtom();
+      };
+      const parseAtom = (): boolean | null => {
+        const t = toks[p];
+        if (!t) return null;
+        if (t === "(") {
+          p++;
+          const v = parseOr();
+          if (v === null || toks[p] !== ")") return null;
+          p++;
+          return v;
+        }
+        if (t === "1") { p++; return true; }
+        if (t === "0") { p++; return false; }
+        if (/^[A-Z]$/.test(t) && t in env) { p++; return env[t]; }
+        return null;
+      };
+      const val = parseOr();
+      return p === toks.length ? val : null;
+    };
+
     const rows = useMemo(() => {
       if (!vars.length) return [];
       const total = 1 << vars.length;
       const out: { inputs: boolean[]; res: boolean }[] = [];
       for (let i = 0; i < total; i++) {
         const vals = vars.map((_, idx) => Boolean((i >> (vars.length - 1 - idx)) & 1));
-        try {
-          const safe = expr.replace(/[^A-Z&|!()^\s]/g, "");
-          const fn = new Function(...vars, `"use strict"; return Boolean(${safe});`);
-          out.push({ inputs: vals, res: Boolean(fn(...vals)) });
-        } catch {
-          return [];
-        }
+        const env: Record<string, boolean> = {};
+        vars.forEach((v, idx) => { env[v] = vals[idx]; });
+        const res = evalBool(expr, env);
+        if (res === null) return [];
+        out.push({ inputs: vals, res });
       }
       return out;
     }, [expr, vars]);
